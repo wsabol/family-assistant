@@ -1,0 +1,187 @@
+import { readFileSync } from "node:fs";
+
+import Database from "better-sqlite3";
+import { describe, expect, it } from "vitest";
+
+import type {
+  D1DatabaseLike,
+  D1PreparedStatementLike,
+  D1Value,
+} from "../../src/db/d1/client.js";
+import { D1CalendarLinksRepository } from "../../src/db/d1/calendar-links.js";
+import { D1GmailSyncRepository } from "../../src/db/d1/gmail-sync.js";
+import { D1HealthIncidentsRepository } from "../../src/db/d1/health-incidents.js";
+import { D1MessagesRepository } from "../../src/db/d1/messages.js";
+import { D1ProposedActionsRepository } from "../../src/db/d1/proposed-actions.js";
+import { D1SettingsRepository } from "../../src/db/d1/settings.js";
+
+const d1SchemaPath = new URL("../../d1/migrations/0001_initial.sql", import.meta.url);
+
+class TestStatement implements D1PreparedStatementLike {
+  private values: D1Value[] = [];
+
+  constructor(
+    private readonly db: Database.Database,
+    private readonly query: string,
+  ) {}
+
+  bind(...values: D1Value[]): D1PreparedStatementLike {
+    this.values = values;
+    return this;
+  }
+
+  async first<T>(): Promise<T | null> {
+    return (this.db.prepare(this.query).get(...this.values) as T | undefined) ?? null;
+  }
+
+  async all<T>(): Promise<{ results: T[] }> {
+    return { results: this.db.prepare(this.query).all(...this.values) as T[] };
+  }
+
+  async run() {
+    const result = this.db.prepare(this.query).run(...this.values);
+    return {
+      success: true,
+      meta: {
+        changes: result.changes,
+        last_row_id: Number(result.lastInsertRowid),
+      },
+    };
+  }
+}
+
+class TestD1 implements D1DatabaseLike {
+  constructor(private readonly db: Database.Database) {}
+
+  prepare(query: string): D1PreparedStatementLike {
+    return new TestStatement(this.db, query);
+  }
+}
+
+function createDatabase() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec(readFileSync(d1SchemaPath, "utf8"));
+  return { sqlite, d1: new TestD1(sqlite) };
+}
+
+const familyConfig = {
+  timezone: "America/Chicago",
+  schoolCalendarId: "calendar-1",
+  children: [{
+    name: "Harlee",
+    aliases: [],
+    school: "Example School",
+    startedKindergarten: 2020,
+  }],
+  defaultEventDurationMinutes: 60,
+  defaultAllDayReminderMinutes: [540],
+  defaultTimedEventReminderMinutes: [60],
+  interpretationGuidelines: [],
+};
+
+describe("D1 repositories", () => {
+  it("preserves the message, action, and calendar workflow", async () => {
+    const { sqlite, d1 } = createDatabase();
+    try {
+      const messages = new D1MessagesRepository(d1);
+      const actions = new D1ProposedActionsRepository(d1);
+      const links = new D1CalendarLinksRepository(d1);
+      const messageId = await messages.insert({
+        gmailMessageId: "gmail-1",
+        gmailThreadId: "thread-1",
+        subject: "Concert",
+        senderName: "Teacher",
+        senderEmail: "teacher@school.example",
+        receivedAt: "2026-10-17T12:00:00Z",
+        bodyText: "Concert at 7 PM",
+        rawBodyText: "Concert at 7 PM",
+        sourceLabel: "app-filter",
+      });
+      expect(await messages.existsByGmailId("gmail-1")).toBe(true);
+      expect(await messages.claimNextQueued()).toMatchObject({
+        id: messageId,
+        status: "processing",
+        attemptCount: 1,
+      });
+      await messages.markProcessed(messageId, "model", "prompt-v1");
+
+      const actionId = await actions.create({
+        messageId,
+        actionType: "calendar_event",
+        childName: "Harlee",
+        title: "Choir Concert",
+        startAt: "2026-10-20T19:00:00-05:00",
+        endAt: null,
+        allDay: false,
+        location: "Auditorium",
+        description: null,
+        reminderOffsetsMinutes: [60],
+        confidence: 0.95,
+        ambiguityReason: null,
+        interpretationSummary: null,
+        sourceExcerpt: null,
+        originalPayloadJson: "{}",
+      });
+      const payload = {
+        actionType: "calendar_event" as const,
+        childName: "Harlee",
+        title: "Choir Concert",
+        startAt: "2026-10-20T19:00:00-05:00",
+        endAt: null,
+        allDay: false,
+        location: "Auditorium",
+        description: null,
+        reminderOffsetsMinutes: [60],
+      };
+      await actions.approve(actionId, payload);
+      expect(await actions.claimApproved()).toMatchObject({ id: actionId, status: "writing" });
+      await actions.setResolvedPayload(actionId, payload);
+      await links.create(actionId, "calendar-1", "event-1", null);
+      await actions.markCompleted(actionId);
+      expect(await links.findByActionId(actionId)).toMatchObject({ googleEventId: "event-1" });
+      expect(await actions.listCalendarMemoryCandidates(payload.startAt, "Harlee")).toHaveLength(1);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("stores settings, filters, push state, and health incidents", async () => {
+    const { sqlite, d1 } = createDatabase();
+    try {
+      const settings = new D1SettingsRepository(d1);
+      await settings.saveFamilyConfig(familyConfig);
+      expect(await settings.getFamilyConfig()).toEqual(familyConfig);
+      const filterId = await settings.createEmailFilter("sender_domain", "@school.example");
+      expect(await settings.senderMatches("teacher@school.example")).toBe(true);
+      expect(await settings.senderMatches("friend@example.net")).toBe(false);
+      await settings.setEmailFilterEnabled(filterId, false);
+      expect(await settings.senderMatches("teacher@school.example")).toBe(false);
+
+      const sync = new D1GmailSyncRepository(d1);
+      await sync.saveWatch("parent@example.com", "100", "2026-10-24T00:00:00Z");
+      const eventId = await sync.recordNotification(
+        "pubsub-event-1",
+        "parent@example.com",
+        "101",
+      );
+      expect(eventId).toBeTypeOf("number");
+      expect(await sync.recordNotification(
+        "pubsub-event-1",
+        "parent@example.com",
+        "101",
+      )).toBeNull();
+      expect(await sync.getState("PARENT@example.com")).toMatchObject({
+        lastHistoryId: "100",
+        lastNotificationAt: expect.any(String),
+      });
+
+      const incidents = new D1HealthIncidentsRepository(d1);
+      const first = await incidents.recordOpen("test", "First");
+      const updated = await incidents.recordOpen("test", "Updated");
+      expect(updated).toMatchObject({ id: first.id, message: "Updated", status: "open" });
+      expect(await incidents.resolve("test")).toMatchObject({ status: "resolved" });
+    } finally {
+      sqlite.close();
+    }
+  });
+});

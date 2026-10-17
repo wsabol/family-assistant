@@ -65,6 +65,15 @@ npm run web:build
 
 Cloudflare development secrets belong in `.dev.vars`, copied from `.dev.vars.example`. The web scripts deliberately do not load the CLI `.env` file.
 
+The consolidated D1 schema and local migration command are available now:
+
+```bash
+npm run d1:migrate:local
+npm run d1:export -- --database ./data/family-assistant.db --output ./.d1-exports/history.sql
+```
+
+The export is read-only, preserves message/action/calendar IDs and relationships, and refuses to replace an existing file. See [the D1 migration runbook](docs/cloudflare-data-migration.md) before importing it.
+
 ## Daily workflow
 
 ```bash

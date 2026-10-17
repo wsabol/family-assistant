@@ -10,5 +10,12 @@
   "upload_source_maps": true,
   "vars": {
     "APP_NAME": "Family Assistant"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "family-assistant",
+      "migrations_dir": "d1/migrations"
+    }
+  ]
 }

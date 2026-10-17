@@ -18,8 +18,7 @@
     "school",
     "family",
     "openai",
-    "automation",
-    "local-first"
+    "automation"
   ],
   "type": "module",
   "bin": {
@@ -38,6 +37,8 @@
     "web:preview": "npm run web:build && vite preview",
     "web:typecheck": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router typegen && tsc -p tsconfig.worker.json --noEmit",
     "web:deploy": "npm run web:build && cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log wrangler deploy",
+    "d1:export": "node scripts/export-sqlite-to-d1.mjs",
+    "d1:migrate:local": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log wrangler d1 migrations apply family-assistant --local",
     "scheduler:generate": "node scripts/generate-scheduler.mjs",
     "scheduler:install": "npm run build && npm run scheduler:generate && node scripts/install-scheduler.mjs",
     "launchd:generate": "npm run scheduler:generate",

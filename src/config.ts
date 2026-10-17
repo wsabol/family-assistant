@@ -82,6 +82,9 @@ export const familyConfigSchema = z.object({
 
 export type FamilyConfig = z.infer<typeof familyConfigSchema>;
 
+export const cloudFamilyConfigSchema = familyConfigSchema.omit({ gmailLabel: true });
+export type CloudFamilyConfig = z.infer<typeof cloudFamilyConfigSchema>;
+
 export interface AppConfig {
   env: EnvConfig;
   family: FamilyConfig;
