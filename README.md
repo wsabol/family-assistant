@@ -5,6 +5,8 @@
 
 Local family executive assistant that watches Gmail for school-related messages, extracts proposed calendar actions with AI, matches them against internal event memory, and writes approved events and updates to Google Calendar.
 
+> Cloud migration is in progress. The existing local CLI remains the active pipeline while a React Router application for Cloudflare Workers is built alongside it.
+
 **Philosophy:** reliable, transparent, and reversible. Perfect-confidence new proposals and high-confidence repeats or updates can flow through automatically; everything else waits for review.
 
 ## Features
@@ -50,6 +52,18 @@ npm run doctor
 ```
 
 When doctor reports **Overall: PASS**, you are ready to run the pipeline.
+
+### Cloudflare application development
+
+The in-progress React application runs separately from the active local pipeline:
+
+```bash
+npm run web:dev       # local Workers runtime
+npm run web:typecheck
+npm run web:build
+```
+
+Cloudflare development secrets belong in `.dev.vars`, copied from `.dev.vars.example`. The web scripts deliberately do not load the CLI `.env` file.
 
 ## Daily workflow
 

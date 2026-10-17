@@ -1,0 +1,2 @@
+# Cloudflare-only development secrets will be added in later milestones.
+# Keep them separate from the existing local CLI .env file.

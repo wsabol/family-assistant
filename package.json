@@ -33,6 +33,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "web:build": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router build",
+    "web:dev": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router dev",
+    "web:preview": "npm run web:build && vite preview",
+    "web:typecheck": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router typegen && tsc -p tsconfig.worker.json --noEmit",
+    "web:deploy": "npm run web:build && cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log wrangler deploy",
     "scheduler:generate": "node scripts/generate-scheduler.mjs",
     "scheduler:install": "npm run build && npm run scheduler:generate && node scripts/install-scheduler.mjs",
     "launchd:generate": "npm run scheduler:generate",
@@ -55,16 +60,27 @@
     "luxon": "^3.7.2",
     "openai": "^7.1.0",
     "pino": "^9.6.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.4.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.64.0",
+    "@cloudflare/workers-types": "^5.20261016.1",
+    "@react-router/dev": "^8.4.0",
     "@types/better-sqlite3": "^7.6.12",
     "@types/express": "^5.0.6",
     "@types/html-to-text": "^9.0.4",
     "@types/luxon": "^3.7.5",
     "@types/node": "^22.13.10",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "cross-env": "^10.1.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "vitest": "^3.0.9"
+    "vite": "^8.3.4",
+    "vitest": "^3.0.9",
+    "wrangler": "^4.151.1"
   }
 }
