@@ -3,12 +3,21 @@ import {
   isRouteErrorResponse,
   Links,
   Meta,
+  NavLink,
   Outlet,
   Scripts,
   ScrollRestoration,
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { cloudflareContext } from "./context";
+import {
+  CalendarIcon,
+  HealthIcon,
+  HomeIcon,
+  ReviewIcon,
+  SettingsIcon,
+} from "./components/icons";
 import "./styles.css";
 
 export const links: Route.LinksFunction = () => [
@@ -33,8 +42,50 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 }
 
-export default function App() {
-  return <Outlet />;
+export function loader({ context }: Route.LoaderArgs) {
+  return { appName: context.get(cloudflareContext).env.APP_NAME };
+}
+
+const navigation = [
+  { to: "/", label: "Overview", icon: HomeIcon, end: true },
+  { to: "/review", label: "Review", icon: ReviewIcon },
+  { to: "/calendar", label: "Calendar", icon: CalendarIcon },
+  { to: "/health", label: "Health", icon: HealthIcon },
+  { to: "/settings", label: "Settings", icon: SettingsIcon },
+];
+
+export default function App({ loaderData }: Route.ComponentProps) {
+  return (
+    <div className="workspace-shell">
+      <aside className="sidebar">
+        <a className="brand" href="/" aria-label={`${loaderData.appName} home`}>
+          <span className="brand-mark" aria-hidden="true">F</span>
+          <span className="brand-copy">
+            <strong>Family</strong>
+            <small>Assistant</small>
+          </span>
+        </a>
+        <nav className="primary-nav" aria-label="Main navigation">
+          {navigation.map(({ to, label, icon: NavIcon, end }) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
+              <NavIcon />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <span className="connection-dot" />
+          <div><strong>Cloud workspace</strong><small>Data workspace ready</small></div>
+        </div>
+      </aside>
+      <div className="workspace-main">
+        <header className="mobile-header">
+          <a className="brand" href="/"><span className="brand-mark">F</span><strong>Family Assistant</strong></a>
+        </header>
+        <Outlet />
+      </div>
+    </div>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
@@ -51,7 +102,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <p className="eyebrow">Family Assistant</p>
       <h1>{title}</h1>
       <p>{detail}</p>
-      <a className="button" href="/">
+      <a className="button primary" href="/">
         Return home
       </a>
     </main>

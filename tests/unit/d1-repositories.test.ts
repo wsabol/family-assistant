@@ -133,6 +133,9 @@ describe("D1 repositories", () => {
         description: null,
         reminderOffsetsMinutes: [60],
       };
+      expect(await messages.listReviewInbox()).toMatchObject([
+        { message: { id: messageId }, actionCount: 1, awaitingCount: 1 },
+      ]);
       await actions.approve(actionId, payload);
       expect(await actions.claimApproved()).toMatchObject({ id: actionId, status: "writing" });
       await actions.setResolvedPayload(actionId, payload);
@@ -140,6 +143,9 @@ describe("D1 repositories", () => {
       await actions.markCompleted(actionId);
       expect(await links.findByActionId(actionId)).toMatchObject({ googleEventId: "event-1" });
       expect(await actions.listCalendarMemoryCandidates(payload.startAt, "Harlee")).toHaveLength(1);
+      expect(await links.listHistory()).toMatchObject([
+        { actionTitle: "Choir Concert", sourceSubject: "Concert" },
+      ]);
     } finally {
       sqlite.close();
     }

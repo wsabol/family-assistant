@@ -74,6 +74,8 @@ npm run d1:export -- --database ./data/family-assistant.db --output ./.d1-export
 
 The export is read-only, preserves message/action/calendar IDs and relationships, and refuses to replace an existing file. See [the D1 migration runbook](docs/cloudflare-data-migration.md) before importing it.
 
+The React application now includes D1-backed overview, review, message detail, calendar history, health, and settings screens. Sender email and domain rules are managed under **Settings → Email filters**.
+
 ## Daily workflow
 
 ```bash

@@ -10,6 +10,14 @@ import {
   type D1DatabaseLike,
 } from "./client.js";
 
+export interface ReviewInboxItem {
+  message: Message;
+  actionCount: number;
+  awaitingCount: number;
+  lowestConfidence: number;
+  hasAmbiguity: boolean;
+}
+
 export class D1MessagesRepository {
   constructor(private readonly db: D1DatabaseLike) {}
 
@@ -50,6 +58,36 @@ export class D1MessagesRepository {
       "SELECT * FROM messages ORDER BY received_at DESC LIMIT ?",
     ).bind(limit).all<MessageRow>();
     return results.map(mapMessageRow);
+  }
+
+  async listReviewInbox(limit = 100): Promise<ReviewInboxItem[]> {
+    const { results } = await this.db.prepare(`
+      SELECT m.*,
+        COUNT(pa.id) AS action_count,
+        SUM(CASE WHEN pa.status = 'awaiting_review' THEN 1 ELSE 0 END) AS awaiting_count,
+        MIN(CASE WHEN pa.status = 'awaiting_review' THEN pa.confidence END) AS lowest_confidence,
+        MAX(CASE WHEN pa.status = 'awaiting_review' AND (
+          pa.action_type = 'needs_review' OR pa.ambiguity_reason IS NOT NULL
+        ) THEN 1 ELSE 0 END) AS has_ambiguity
+      FROM messages m
+      JOIN proposed_actions pa ON pa.message_id = m.id
+      GROUP BY m.id
+      HAVING awaiting_count > 0
+      ORDER BY m.received_at DESC
+      LIMIT ?
+    `).bind(limit).all<MessageRow & {
+      action_count: number;
+      awaiting_count: number;
+      lowest_confidence: number;
+      has_ambiguity: number;
+    }>();
+    return results.map((row) => ({
+      message: mapMessageRow(row),
+      actionCount: row.action_count,
+      awaitingCount: row.awaiting_count,
+      lowestConfidence: row.lowest_confidence,
+      hasAmbiguity: row.has_ambiguity === 1,
+    }));
   }
 
   async countByStatus(): Promise<Record<MessageStatus, number>> {

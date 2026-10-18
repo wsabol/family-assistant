@@ -1,7 +1,7 @@
 import {
   cloudFamilyConfigSchema,
   type CloudFamilyConfig,
-} from "../../config.js";
+} from "../../domain/family-config.js";
 import { insertedId, type D1DatabaseLike } from "./client.js";
 
 export type EmailFilterRuleType = "sender_email" | "sender_domain";

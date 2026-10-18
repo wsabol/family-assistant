@@ -1,4 +1,4 @@
-import type { CloudFamilyConfig } from "../../config.js";
+import type { CloudFamilyConfig } from "../../domain/family-config.js";
 import type {
   ProposedAction,
   ProposedActionStatus,
