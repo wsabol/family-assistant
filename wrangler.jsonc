@@ -9,7 +9,8 @@
   },
   "upload_source_maps": true,
   "vars": {
-    "APP_NAME": "Family Assistant"
+    "APP_NAME": "Family Assistant",
+    "AI_MODEL": "gpt-4o-mini"
   },
   "d1_databases": [
     {

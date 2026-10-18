@@ -65,6 +65,8 @@ npm run web:build
 
 Cloudflare development secrets belong in `.dev.vars`, copied from `.dev.vars.example`. The web scripts deliberately do not load the CLI `.env` file.
 
+Google OAuth deployment and verification steps are documented in [docs/cloudflare-oauth-verification.md](docs/cloudflare-oauth-verification.md). The public app description, Privacy Policy, and Terms of Service are available at `/about`, `/privacy`, and `/terms`.
+
 The consolidated D1 schema and local migration command are available now:
 
 ```bash

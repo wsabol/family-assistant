@@ -7,6 +7,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
 } from "react-router";
 
 import type { Route } from "./+types/root";
@@ -55,6 +56,8 @@ const navigation = [
 ];
 
 export default function App({ loaderData }: Route.ComponentProps) {
+  const location = useLocation();
+  if (["/about", "/privacy", "/terms"].includes(location.pathname)) return <Outlet />;
   return (
     <div className="workspace-shell">
       <aside className="sidebar">
@@ -73,6 +76,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
             </NavLink>
           ))}
         </nav>
+        <nav className="sidebar-legal" aria-label="Legal information"><NavLink to="/about">About</NavLink><NavLink to="/privacy">Privacy</NavLink><NavLink to="/terms">Terms</NavLink></nav>
         <div className="sidebar-foot">
           <span className="connection-dot" />
           <div><strong>Cloud workspace</strong><small>Data workspace ready</small></div>

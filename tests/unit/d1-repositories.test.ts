@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 
+import {
+  completeGoogleAuthorization,
+  createGoogleAuthorizationUrl,
+  GoogleTokenManager,
+} from "../../src/cloudflare/oauth/google.js";
 import type {
   D1DatabaseLike,
   D1PreparedStatementLike,
@@ -11,11 +16,16 @@ import type {
 import { D1CalendarLinksRepository } from "../../src/db/d1/calendar-links.js";
 import { D1GmailSyncRepository } from "../../src/db/d1/gmail-sync.js";
 import { D1HealthIncidentsRepository } from "../../src/db/d1/health-incidents.js";
+import { D1IntegrationCredentialsRepository } from "../../src/db/d1/integration-credentials.js";
 import { D1MessagesRepository } from "../../src/db/d1/messages.js";
+import { D1OAuthSessionsRepository } from "../../src/db/d1/oauth-sessions.js";
 import { D1ProposedActionsRepository } from "../../src/db/d1/proposed-actions.js";
 import { D1SettingsRepository } from "../../src/db/d1/settings.js";
 
-const d1SchemaPath = new URL("../../d1/migrations/0001_initial.sql", import.meta.url);
+const d1SchemaPaths = [
+  new URL("../../d1/migrations/0001_initial.sql", import.meta.url),
+  new URL("../../d1/migrations/0002_oauth_sessions.sql", import.meta.url),
+];
 
 class TestStatement implements D1PreparedStatementLike {
   private values: D1Value[] = [];
@@ -60,7 +70,7 @@ class TestD1 implements D1DatabaseLike {
 
 function createDatabase() {
   const sqlite = new Database(":memory:");
-  sqlite.exec(readFileSync(d1SchemaPath, "utf8"));
+  for (const path of d1SchemaPaths) sqlite.exec(readFileSync(path, "utf8"));
   return { sqlite, d1: new TestD1(sqlite) };
 }
 
@@ -186,6 +196,70 @@ describe("D1 repositories", () => {
       const updated = await incidents.recordOpen("test", "Updated");
       expect(updated).toMatchObject({ id: first.id, message: "Updated", status: "open" });
       expect(await incidents.resolve("test")).toMatchObject({ status: "resolved" });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("consumes each OAuth state session only once", async () => {
+    const { sqlite, d1 } = createDatabase();
+    try {
+      const sessions = new D1OAuthSessionsRepository(d1);
+      await sessions.create({
+        stateHash: "state-hash",
+        service: "gmail",
+        codeVerifier: "verifier",
+        redirectUri: "https://app.example/auth/google/gmail/callback",
+        returnTo: "/settings",
+      });
+      await expect(sessions.consume("state-hash")).resolves.toEqual({
+        service: "gmail",
+        codeVerifier: "verifier",
+        redirectUri: "https://app.example/auth/google/gmail/callback",
+        returnTo: "/settings",
+      });
+      await expect(sessions.consume("state-hash")).resolves.toBeNull();
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it("exchanges a PKCE authorization and reads back encrypted tokens", async () => {
+    const { sqlite, d1 } = createDatabase();
+    try {
+      const sessions = new D1OAuthSessionsRepository(d1);
+      const credentials = new D1IntegrationCredentialsRepository(d1);
+      const authorizationUrl = new URL(await createGoogleAuthorizationUrl({
+        service: "gmail",
+        clientId: "client-id",
+        redirectUri: "https://app.example/auth/google/gmail/callback",
+        sessions,
+      }));
+      expect(authorizationUrl.searchParams.get("code_challenge_method")).toBe("S256");
+      expect(authorizationUrl.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/gmail.readonly");
+
+      const env = {
+        GOOGLE_CLIENT_ID: "client-id",
+        GOOGLE_CLIENT_SECRET: "client-secret",
+        TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
+      };
+      await expect(completeGoogleAuthorization({
+        service: "gmail",
+        code: "authorization-code",
+        state: authorizationUrl.searchParams.get("state")!,
+        env,
+        sessions,
+        credentials,
+        fetcher: async () => new Response(JSON.stringify({
+          access_token: "access-token",
+          refresh_token: "refresh-token",
+          expires_in: 3600,
+          scope: "https://www.googleapis.com/auth/gmail.readonly",
+        }), { status: 200, headers: { "Content-Type": "application/json" } }),
+      })).resolves.toBe("/settings");
+      expect((await credentials.get("gmail"))?.encryptedPayload).not.toContain("access-token");
+      await expect(new GoogleTokenManager(env, credentials).getAccessToken("gmail"))
+        .resolves.toBe("access-token");
     } finally {
       sqlite.close();
     }

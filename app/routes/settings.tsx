@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Form, redirect } from "react-router";
+import { Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/settings";
+import { GoogleTokenManager } from "../../src/cloudflare/oauth/google";
+import type { GoogleService } from "../../src/db/d1/oauth-sessions";
 import { cloudFamilyConfigSchema } from "../../src/domain/family-config";
 import { FilterIcon, SettingsIcon } from "../components/icons";
+import { cloudflareContext } from "../context";
 import { getRepositories } from "../lib/db.server";
 import { actionLabel } from "../lib/format";
 
@@ -12,6 +15,7 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
+  const env = context.get(cloudflareContext).env;
   const { credentials, settings } = getRepositories(context);
   const [config, filters, gmail, calendar] = await Promise.all([
     settings.getFamilyConfig(),
@@ -24,6 +28,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     filters,
     connections: { gmail: Boolean(gmail), calendar: Boolean(calendar) },
     notice: new URL(request.url).searchParams.get("updated"),
+    connected: new URL(request.url).searchParams.get("connected"),
+    oauthError: new URL(request.url).searchParams.get("oauth_error"),
+    oauthReady: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.TOKEN_ENCRYPTION_KEY),
   };
 }
 
@@ -39,7 +46,7 @@ function numberList(value: string): number[] {
 export async function action({ context, request }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = field(formData, "intent");
-  const { settings } = getRepositories(context);
+  const { credentials, settings } = getRepositories(context);
   try {
     if (intent === "add-filter") {
       const ruleType = field(formData, "ruleType");
@@ -49,6 +56,11 @@ export async function action({ context, request }: Route.ActionArgs) {
       await settings.setEmailFilterEnabled(Number(field(formData, "filterId")), field(formData, "enabled") === "true");
     } else if (intent === "delete-filter") {
       await settings.deleteEmailFilter(Number(field(formData, "filterId")));
+    } else if (intent === "disconnect-google") {
+      const service = field(formData, "service");
+      if (service !== "gmail" && service !== "calendar") throw new Error("Choose a valid Google service");
+      const env = context.get(cloudflareContext).env;
+      await new GoogleTokenManager(env, credentials).disconnect(service);
     } else if (intent === "save-family") {
       const childCount = Number(field(formData, "childCount"));
       const children = Array.from({ length: childCount }, (_, index) => ({
@@ -92,6 +104,8 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
         <div><p className="eyebrow">Workspace controls</p><h1>Settings</h1><p className="page-intro">Choose which senders matter and keep family context in one place.</p></div>
       </header>
       {loaderData.notice && <div className="notice success">Settings saved.</div>}
+      {loaderData.connected && <div className="notice success">{loaderData.connected === "gmail" ? "Gmail" : "Google Calendar"} connected.</div>}
+      {loaderData.oauthError && <div className="notice error">Google authorization failed: {loaderData.oauthError}</div>}
       {actionData?.error && <div className="notice error">{actionData.error}</div>}
 
       <section className="settings-section">
@@ -142,16 +156,16 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       </section>
 
       <section className="settings-section">
-        <div className="section-copy"><h2>Connections</h2><p>Connection setup will become interactive in the OAuth milestone.</p></div>
+        <div className="section-copy"><h2>Connections</h2><p>Connect only the Google access this workspace needs. You can disconnect and revoke stored authorization at any time.</p></div>
         <div className="connection-grid">
-          <ConnectionCard name="Gmail" connected={loaderData.connections.gmail} description="Receives new-message notifications." />
-          <ConnectionCard name="Google Calendar" connected={loaderData.connections.calendar} description="Creates approved family events." />
+          <ConnectionCard service="gmail" name="Gmail" connected={loaderData.connections.gmail} oauthReady={loaderData.oauthReady} description="Reads messages that match your sender rules." />
+          <ConnectionCard service="calendar" name="Google Calendar" connected={loaderData.connections.calendar} oauthReady={loaderData.oauthReady} description="Creates approved events on calendars you own." />
         </div>
       </section>
     </main>
   );
 }
 
-function ConnectionCard({ name, connected, description }: { name: string; connected: boolean; description: string }) {
-  return <article className="panel connection-card"><div><span className={`connection-logo ${name === "Gmail" ? "gmail" : "calendar"}`}>{name.charAt(0)}</span><div><h3>{name}</h3><p>{description}</p></div></div><span className={`status-badge ${connected ? "resolved" : "neutral"}`}>{connected ? "Connected" : "Not connected"}</span></article>;
+function ConnectionCard({ service, name, connected, oauthReady, description }: { service: GoogleService; name: string; connected: boolean; oauthReady: boolean; description: string }) {
+  return <article className="panel connection-card"><div><span className={`connection-logo ${service}`}>{name.charAt(0)}</span><div><h3>{name}</h3><p>{description}</p></div></div><div className="connection-actions"><span className={`status-badge ${connected ? "resolved" : "neutral"}`}>{connected ? "Connected" : "Not connected"}</span>{connected ? <Form method="post"><input type="hidden" name="service" value={service} /><button className="text-action danger-text" name="intent" value="disconnect-google">Disconnect</button></Form> : oauthReady ? <Link className="button secondary" to={`/auth/google/${service}/start`}>Connect</Link> : <small>OAuth not configured</small>}</div></article>;
 }

@@ -7,4 +7,9 @@ export default [
   route("calendar", "routes/calendar.tsx"),
   route("health", "routes/health.tsx"),
   route("settings", "routes/settings.tsx"),
+  route("about", "routes/about.tsx"),
+  route("privacy", "routes/privacy.tsx"),
+  route("terms", "routes/terms.tsx"),
+  route("auth/google/:service/start", "routes/auth-google-start.tsx"),
+  route("auth/google/:service/callback", "routes/auth-google-callback.tsx"),
 ] satisfies RouteConfig;

@@ -10,13 +10,20 @@ import { getMigrationsDirectory, runMigrations } from "../../src/db/migrations.j
 import { ProposedActionsRepository } from "../../src/db/repositories/proposed-actions.js";
 import { exportSqliteToD1 } from "../../scripts/export-sqlite-to-d1.mjs";
 
-const d1SchemaPath = new URL("../../d1/migrations/0001_initial.sql", import.meta.url);
+const d1SchemaPaths = [
+  new URL("../../d1/migrations/0001_initial.sql", import.meta.url),
+  new URL("../../d1/migrations/0002_oauth_sessions.sql", import.meta.url),
+];
+
+function applyD1Schema(db: Database.Database) {
+  for (const path of d1SchemaPaths) db.exec(readFileSync(path, "utf8"));
+}
 
 describe("D1 migration", () => {
   it("creates the consolidated history and push-model tables", () => {
     const db = new Database(":memory:");
     try {
-      db.exec(readFileSync(d1SchemaPath, "utf8"));
+      applyD1Schema(db);
       const tables = db.prepare(`
         SELECT name FROM sqlite_master
         WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
@@ -31,6 +38,7 @@ describe("D1 migration", () => {
         "ingestion_events",
         "integration_credentials",
         "messages",
+        "oauth_sessions",
         "proposed_actions",
       ]);
     } finally {
@@ -131,7 +139,7 @@ describe("D1 migration", () => {
 
     const destination = new Database(":memory:");
     try {
-      destination.exec(readFileSync(d1SchemaPath, "utf8"));
+      applyD1Schema(destination);
       destination.exec(readFileSync(outputPath, "utf8"));
       expect(destination.prepare("SELECT id, subject FROM messages").get()).toEqual({
         id: 1,

@@ -1,2 +1,10 @@
-# Cloudflare-only development secrets will be added in later milestones.
-# Keep them separate from the existing local CLI .env file.
+# Keep Worker secrets separate from the existing local CLI .env file.
+AI_API_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Generate with: openssl rand -base64 32
+TOKEN_ENCRYPTION_KEY=
+
+# Required before publishing Privacy and Terms for OAuth verification.
+LEGAL_OPERATOR_NAME=
+PRIVACY_CONTACT_EMAIL=
