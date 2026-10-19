@@ -6,5 +6,5 @@ GOOGLE_CLIENT_SECRET=
 TOKEN_ENCRYPTION_KEY=
 
 # Required before publishing Privacy and Terms for OAuth verification.
-LEGAL_OPERATOR_NAME=
-PRIVACY_CONTACT_EMAIL=
+LEGAL_OPERATOR_NAME=Will Sabol
+PRIVACY_CONTACT_EMAIL=wsabol39@gmail.com

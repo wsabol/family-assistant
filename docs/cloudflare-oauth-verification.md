@@ -11,11 +11,11 @@ npx wrangler secret put AI_API_KEY
 npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler secret put TOKEN_ENCRYPTION_KEY
-npx wrangler secret put LEGAL_OPERATOR_NAME
-npx wrangler secret put PRIVACY_CONTACT_EMAIL
 ```
 
 Generate `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`. Keep the same key for the life of stored OAuth credentials; changing it requires reconnecting Google accounts.
+
+`LEGAL_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL` are public configuration and are set to `Will Sabol` and `wsabol39@gmail.com` in `wrangler.jsonc`.
 
 Apply D1 migrations before connecting either service:
 
@@ -30,8 +30,8 @@ Protect the workspace routes with Cloudflare Access or equivalent authentication
 
 Enable the Gmail API and Google Calendar API. Create a Web application OAuth client and add both production callback URLs exactly:
 
-- `https://YOUR_DOMAIN/auth/google/gmail/callback`
-- `https://YOUR_DOMAIN/auth/google/calendar/callback`
+- `https://familyceo.com/auth/google/gmail/callback`
+- `https://familyceo.com/auth/google/calendar/callback`
 
 Configure the consent screen with these scopes:
 
@@ -40,9 +40,9 @@ Configure the consent screen with these scopes:
 
 Use the production domain for the application homepage, privacy policy, and terms:
 
-- `https://YOUR_DOMAIN/about`
-- `https://YOUR_DOMAIN/privacy`
-- `https://YOUR_DOMAIN/terms`
+- `https://familyceo.com/about`
+- `https://familyceo.com/privacy`
+- `https://familyceo.com/terms`
 
 Before submission, set `LEGAL_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL`, verify the domain in Google Search Console, and confirm the consent-screen app name matches the public homepage.
 

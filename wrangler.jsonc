@@ -2,6 +2,9 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "family-assistant",
   "main": "./workers/app.ts",
+  "routes": [
+    { "pattern": "familyceo.com", "custom_domain": true }
+  ],
   "compatibility_date": "2026-10-17",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
@@ -10,7 +13,9 @@
   "upload_source_maps": true,
   "vars": {
     "APP_NAME": "Family Assistant",
-    "AI_MODEL": "gpt-4o-mini"
+    "AI_MODEL": "gpt-4o-mini",
+    "LEGAL_OPERATOR_NAME": "Will Sabol",
+    "PRIVACY_CONTACT_EMAIL": "wsabol39@gmail.com"
   },
   "d1_databases": [
     {
