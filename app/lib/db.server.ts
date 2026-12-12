@@ -11,7 +11,11 @@ import { D1ProposedActionsRepository } from "../../src/db/d1/proposed-actions";
 import { D1SettingsRepository } from "../../src/db/d1/settings";
 
 export function getRepositories(context: Readonly<RouterContextProvider>) {
-  const db = context.get(cloudflareContext).env.DB;
+  const { env, family } = context.get(cloudflareContext);
+  if (!family || family.id !== env.FAMILY_ID) {
+    throw new Response("Please sign in to access your family", { status: 401 });
+  }
+  const db = env.DB;
   return {
     actions: new D1ProposedActionsRepository(db),
     calendarLinks: new D1CalendarLinksRepository(db),
@@ -19,7 +23,7 @@ export function getRepositories(context: Readonly<RouterContextProvider>) {
     gmailSync: new D1GmailSyncRepository(db),
     health: new D1HealthIncidentsRepository(db),
     messages: new D1MessagesRepository(db),
-    oauthSessions: new D1OAuthSessionsRepository(db),
+    oauthSessions: new D1OAuthSessionsRepository(db, family.browserSessionHash),
     settings: new D1SettingsRepository(db),
   };
 }

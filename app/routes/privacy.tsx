@@ -5,7 +5,7 @@ import type { Route } from "./+types/privacy";
 import { cloudflareContext } from "../context";
 
 export function meta() {
-  return [{ title: "Privacy Policy · Family Assistant" }];
+  return [{ title: "Privacy Policy · Chaos Coordinator" }];
 }
 
 export function loader({ context }: Route.LoaderArgs) {
@@ -18,13 +18,15 @@ export function loader({ context }: Route.LoaderArgs) {
 }
 
 export default function Privacy({ loaderData }: Route.ComponentProps) {
-  const operator = loaderData.operatorName ?? "the Family Assistant operator";
+  const operator = loaderData.operatorName ?? "the Chaos Coordinator operator";
   return (
     <LegalPage title="Privacy Policy" appName={loaderData.appName}>
-      <p className="legal-updated">Effective October 18, 2026</p>
+      <p className="legal-updated">Effective November 1, 2026</p>
       <p>This Privacy Policy explains how {operator} (“we,” “us,” or “our”) handles information when you use {loaderData.appName}.</p>
 
       <h2>Information we access and collect</h2>
+      <h3>Account sign-in</h3>
+      <p>We use Firebase Authentication with Google sign-in to identify the parent accessing a family workspace. We process your Firebase user identifier, verified email address, and authentication tokens, and use secure browser cookies to maintain access. Signing in does not by itself authorize Gmail or Calendar access.</p>
       <h3>Google account and authorization data</h3>
       <p>When you connect Gmail or Google Calendar, we receive OAuth access and refresh tokens, the permissions you approved, and basic connection information. Tokens are encrypted before storage.</p>
       <h3>Gmail data</h3>
@@ -38,7 +40,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <p>Information is used only to operate the family organization features you request: filtering school-related email, extracting possible events and tasks, presenting them for review, creating or updating approved calendar events, preventing duplicates, troubleshooting failures, and protecting the service.</p>
 
       <h2>AI processing and service providers</h2>
-      <p>Relevant email content and the family context needed to interpret it may be sent to OpenAI to generate structured proposed actions. Cloudflare provides application hosting and database infrastructure. Google provides Gmail, Calendar, and OAuth services. These providers process information under their applicable terms and privacy practices. We do not sell Google user data or use it for advertising.</p>
+      <p>Relevant email content and the family context needed to interpret it may be sent to OpenAI to generate structured proposed actions. Cloudflare provides application hosting and database infrastructure. Google provides Firebase Authentication, Gmail, Calendar, and OAuth services. These providers process information under their applicable terms and privacy practices. We do not sell Google user data or use it for advertising.</p>
 
       <h2>Google API Limited Use disclosure</h2>
       <p>{loaderData.appName}’s use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>

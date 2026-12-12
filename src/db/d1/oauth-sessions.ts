@@ -17,28 +17,35 @@ interface OAuthSessionRow {
 }
 
 export class D1OAuthSessionsRepository {
-  constructor(private readonly db: D1DatabaseLike) {}
+  constructor(
+    private readonly db: D1DatabaseLike,
+    private readonly browserSessionHash: string,
+  ) {
+    if (!browserSessionHash) throw new Error("OAuth requires an authenticated browser session");
+  }
 
   async create(input: OAuthSession & { stateHash: string }): Promise<void> {
     await this.db.prepare(`
       INSERT INTO oauth_sessions (
-        state_hash, service, code_verifier, redirect_uri, return_to, expires_at
-      ) VALUES (?, ?, ?, ?, ?, datetime('now', '+10 minutes'))
+        state_hash, service, code_verifier, redirect_uri, return_to, browser_session_hash, expires_at
+      ) VALUES (?, ?, ?, ?, ?, ?, datetime('now', '+10 minutes'))
     `).bind(
       input.stateHash,
       input.service,
       input.codeVerifier,
       input.redirectUri,
       input.returnTo,
+      this.browserSessionHash,
     ).run();
   }
 
-  async consume(stateHash: string): Promise<OAuthSession | null> {
+  async consume(stateHash: string, service: GoogleService): Promise<OAuthSession | null> {
     const row = await this.db.prepare(`
       DELETE FROM oauth_sessions
-      WHERE state_hash = ? AND expires_at > datetime('now')
+      WHERE state_hash = ? AND browser_session_hash = ? AND service = ?
+        AND expires_at > datetime('now')
       RETURNING service, code_verifier, redirect_uri, return_to
-    `).bind(stateHash).first<OAuthSessionRow>();
+    `).bind(stateHash, this.browserSessionHash, service).first<OAuthSessionRow>();
     return row ? {
       service: row.service,
       codeVerifier: row.code_verifier,

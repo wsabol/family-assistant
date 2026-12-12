@@ -11,7 +11,7 @@ import { getRepositories } from "../lib/db.server";
 import { actionLabel } from "../lib/format";
 
 export function meta() {
-  return [{ title: "Settings · Family Assistant" }];
+  return [{ title: "Settings · Chaos Coordinator" }];
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {

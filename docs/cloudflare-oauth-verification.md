@@ -1,59 +1,18 @@
 # Cloudflare OAuth and Google verification
 
-The Worker uses separate Google grants for Gmail and Calendar. Gmail is read-only; Calendar access is limited to events on calendars the user owns. OAuth tokens are encrypted before they are stored in D1.
+The ParentSquare pilot uses Firebase Google sign-in for the application account and a separate optional OAuth grant for Google Calendar. Calendar credentials are encrypted before storage in D1. Calendar setup can wait until the pilot is ready to write approved events.
 
-## Required deployment configuration
+## Deployment configuration
 
-Set these Worker secrets instead of committing them:
+Complete [family access setup](family-access.md) and apply D1 migrations before connecting Calendar. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY` as Worker secrets. Generate the encryption key with `openssl rand -base64 32` and retain it for the life of the encrypted tokens. Changing it requires reconnecting Calendar.
 
-```sh
-npx wrangler secret put AI_API_KEY
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put TOKEN_ENCRYPTION_KEY
-```
+## Calendar grant
 
-Generate `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`. Keep the same key for the life of stored OAuth credentials; changing it requires reconnecting Google accounts.
+Enable the Google Calendar API and register a Web application OAuth client. Configure the production callback and events scope:
 
-`LEGAL_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL` are public configuration and are set to `Will Sabol` and `wsabol39@gmail.com` in `wrangler.jsonc`.
+- Callback `https://chaoscoordinator.ai/auth/google/calendar/callback`
+- Scope `https://www.googleapis.com/auth/calendar.events.owned`
 
-Apply D1 migrations before connecting either service:
+Use `https://chaoscoordinator.ai/about`, `/privacy`, and `/terms` for the public app information. Before any verification submission, check that the pages describe the actual deployed ParentSquare and Calendar behavior and that the public operator and privacy contact configuration are complete. Prepare a walkthrough that shows authorization, selection of the owned school calendar, an approved event write, and disconnection. Check Google's current verification requirements at that time.
 
-```sh
-npm run d1:migrate:local
-npx wrangler d1 migrations apply family-assistant --remote
-```
-
-Protect the workspace routes with Cloudflare Access or equivalent authentication before deployment. Keep `/about`, `/privacy`, and `/terms` publicly reachable so Google can review them. Do not treat the Google integration grant as application login.
-
-## Google Cloud configuration
-
-Enable the Gmail API and Google Calendar API. Create a Web application OAuth client and add both production callback URLs exactly:
-
-- `https://familyceo.com/auth/google/gmail/callback`
-- `https://familyceo.com/auth/google/calendar/callback`
-
-Configure the consent screen with these scopes:
-
-- `https://www.googleapis.com/auth/gmail.readonly`
-- `https://www.googleapis.com/auth/calendar.events.owned`
-
-Use the production domain for the application homepage, privacy policy, and terms:
-
-- `https://familyceo.com/about`
-- `https://familyceo.com/privacy`
-- `https://familyceo.com/terms`
-
-Before submission, set `LEGAL_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL`, verify the domain in Google Search Console, and confirm the consent-screen app name matches the public homepage.
-
-## Verification package
-
-The Gmail read-only scope is restricted. A public app must complete Google's OAuth verification, and storing or transmitting restricted Gmail data on a server can require an independent security assessment. Prepare:
-
-1. A demonstration video showing the complete Gmail and Calendar authorization flows, sender filtering, review, calendar creation, and disconnection.
-2. A written explanation that Gmail content is retrieved only after a push notification, checked against user-managed sender rules, and used to propose family actions.
-3. A written explanation that Calendar access creates or updates only user-approved events on calendars the user owns.
-4. Screenshots of the consent screen and the public homepage, privacy policy, and terms.
-5. Test credentials or reviewer instructions if Google requests them.
-
-Do not submit the app for verification while either legal page displays its missing-configuration warning.
+The repo still contains older OAuth routes and copy. The ParentSquare pilot setup uses no Gmail grant.

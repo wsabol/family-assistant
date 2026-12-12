@@ -5,8 +5,8 @@ import { cloudflareContext } from "../context";
 
 export function meta() {
   return [
-    { title: "About Family Assistant" },
-    { name: "description", content: "How Family Assistant turns relevant school email into reviewable family calendar actions." },
+    { title: "About Chaos Coordinator" },
+    { name: "description", content: "How Chaos Coordinator turns relevant school email into reviewable family calendar actions." },
   ];
 }
 
@@ -18,7 +18,7 @@ export default function About({ loaderData }: Route.ComponentProps) {
   return (
     <main className="legal-page about-page">
       <div className="legal-topbar"><Link className="brand" to="/"><span className="brand-mark">F</span><strong>{loaderData.appName}</strong></Link><Link className="button primary" to="/">Open workspace</Link></div>
-      <section className="about-hero"><p className="eyebrow">Less inbox work. More certainty.</p><h1>School email, turned into a calm family plan.</h1><p>Family Assistant watches for messages from senders you approve, extracts dates and family actions, and lets you review every uncertain detail before it reaches Google Calendar.</p></section>
+      <section className="about-hero"><p className="eyebrow">Less inbox work. More certainty.</p><h1>School email, turned into a calm family plan.</h1><p>Chaos Coordinator watches for messages from senders you approve, extracts dates and family actions, and lets you review every uncertain detail before it reaches Google Calendar.</p></section>
       <section className="public-feature-grid">
         <article><span>01</span><h2>You choose the senders</h2><p>Allow exact email addresses or school domains. Gmail labels and broad inbox processing are not required.</p></article>
         <article><span>02</span><h2>The assistant proposes</h2><p>Relevant message content is analyzed to identify events, deadlines, school closures, and items to bring.</p></article>

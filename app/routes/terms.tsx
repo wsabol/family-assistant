@@ -3,7 +3,7 @@ import { cloudflareContext } from "../context";
 import { LegalPage } from "./privacy";
 
 export function meta() {
-  return [{ title: "Terms of Service · Family Assistant" }];
+  return [{ title: "Terms of Service · Chaos Coordinator" }];
 }
 
 export function loader({ context }: Route.LoaderArgs) {

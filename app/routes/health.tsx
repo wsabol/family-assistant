@@ -4,7 +4,7 @@ import { getRepositories } from "../lib/db.server";
 import { actionLabel, formatDate } from "../lib/format";
 
 export function meta() {
-  return [{ title: "Health · Family Assistant" }];
+  return [{ title: "Health · Chaos Coordinator" }];
 }
 
 export async function loader({ context }: Route.LoaderArgs) {

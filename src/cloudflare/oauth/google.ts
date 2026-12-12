@@ -91,7 +91,7 @@ export async function completeGoogleAuthorization(input: {
   credentials: D1IntegrationCredentialsRepository;
   fetcher?: Fetcher;
 }): Promise<string> {
-  const session = await input.sessions.consume(await sha256Base64Url(input.state));
+  const session = await input.sessions.consume(await sha256Base64Url(input.state), input.service);
   if (!session || session.service !== input.service) {
     throw new Error("This authorization request is invalid or has expired. Please start again.");
   }

@@ -49,6 +49,7 @@ h3 { margin-bottom: 8px; }
 .sidebar-foot small { overflow: hidden; margin-top: 2px; color: var(--muted); font-size: .68rem; text-overflow: ellipsis; white-space: nowrap; }
 .connection-dot { display: inline-block; width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #5a9b70; box-shadow: 0 0 0 4px rgb(90 155 112 / 13%); }
 .workspace-main { min-width: 0; }
+.account-session { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 24px 0; }
 .mobile-header { display: none; }
 .page { width: min(1240px, calc(100% - 72px)); margin: 0 auto; padding: 58px 0 72px; }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-bottom: 35px; }

@@ -7,7 +7,7 @@ import { confidenceTone, formatDate } from "../lib/format";
 
 export function meta() {
   return [
-    { title: "Overview · Family Assistant" },
+    { title: "Overview · Chaos Coordinator" },
     { name: "description", content: "Review school emails and family calendar actions." },
   ];
 }

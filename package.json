@@ -1,7 +1,7 @@
 {
   "name": "family-assistant",
   "version": "0.1.0",
-  "description": "Local family executive assistant for school email automation",
+  "description": "School assistant for families using ParentSquare",
   "license": "MIT",
   "author": "Will Sabol",
   "repository": {
@@ -13,7 +13,7 @@
   },
   "homepage": "https://github.com/wsabol/family-assistant#readme",
   "keywords": [
-    "gmail",
+    "parentsquare",
     "google-calendar",
     "school",
     "family",
@@ -21,46 +21,24 @@
     "automation"
   ],
   "type": "module",
-  "bin": {
-    "family-assistant": "./dist/cli/index.js"
-  },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsx src/cli/index.ts",
-    "doctor": "tsx src/cli/index.ts doctor",
-    "migrate": "tsx src/cli/index.ts migrate",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
     "web:build": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router build",
     "web:dev": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router dev",
     "web:preview": "npm run web:build && vite preview",
     "web:typecheck": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log react-router typegen && tsc -p tsconfig.worker.json --noEmit",
     "web:deploy": "npm run web:build && cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log wrangler deploy",
-    "d1:export": "node scripts/export-sqlite-to-d1.mjs",
-    "d1:migrate:local": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log wrangler d1 migrations apply family-assistant --local",
-    "scheduler:generate": "node scripts/generate-scheduler.mjs",
-    "scheduler:install": "npm run build && npm run scheduler:generate && node scripts/install-scheduler.mjs",
-    "launchd:generate": "npm run scheduler:generate",
-    "launchd:load": "npm run scheduler:install"
+    "d1:migrate:local": "cross-env CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false WRANGLER_LOG_PATH=.wrangler/wrangler.log wrangler d1 migrations apply family-assistant --local"
   },
   "engines": {
     "node": ">=22"
   },
-  "overrides": {
-    "gaxios": "7.3.0"
-  },
   "dependencies": {
-    "better-sqlite3": "^13.0.2",
-    "commander": "^13.1.0",
-    "dotenv": "^16.4.7",
-    "express": "^5.2.1",
-    "google-auth-library": "^10.9.1",
-    "googleapis": "^173.0.0",
-    "html-to-text": "^10.0.0",
+    "firebase": "^13.1.0",
+    "jose": "^6.2.14",
     "luxon": "^3.7.2",
     "openai": "^7.1.0",
-    "pino": "^9.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.4.0",
@@ -71,15 +49,13 @@
     "@cloudflare/workers-types": "^5.20261016.1",
     "@react-router/dev": "^8.4.0",
     "@types/better-sqlite3": "^7.6.12",
-    "@types/express": "^5.0.6",
-    "@types/html-to-text": "^9.0.4",
     "@types/luxon": "^3.7.5",
     "@types/node": "^22.13.10",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "better-sqlite3": "^13.0.2",
     "cross-env": "^10.1.0",
     "playwright": "^1.64.1",
-    "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "vite": "^8.3.4",
     "vitest": "^3.0.9",

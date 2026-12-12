@@ -12,6 +12,7 @@ import {
 
 import type { Route } from "./+types/root";
 import { cloudflareContext } from "./context";
+import { AccountSession } from "./components/account-session";
 import {
   CalendarIcon,
   HealthIcon,
@@ -44,7 +45,12 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 export function loader({ context }: Route.LoaderArgs) {
-  return { appName: context.get(cloudflareContext).env.APP_NAME };
+  const { env, family } = context.get(cloudflareContext);
+  return {
+    appName: env.APP_NAME,
+    subject: family?.subject,
+    firebaseConfig: { apiKey: env.FIREBASE_API_KEY, authDomain: env.FIREBASE_AUTH_DOMAIN, projectId: env.FIREBASE_PROJECT_ID },
+  };
 }
 
 const navigation = [
@@ -57,7 +63,7 @@ const navigation = [
 
 export default function App({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
-  if (["/about", "/privacy", "/terms"].includes(location.pathname)) return <Outlet />;
+  if (["/about", "/privacy", "/terms", "/login"].includes(location.pathname)) return <Outlet />;
   return (
     <div className="workspace-shell">
       <aside className="sidebar">
@@ -83,8 +89,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
         </div>
       </aside>
       <div className="workspace-main">
+        {loaderData.subject && <AccountSession config={loaderData.firebaseConfig} subject={loaderData.subject} />}
         <header className="mobile-header">
-          <a className="brand" href="/"><span className="brand-mark">F</span><strong>Family Assistant</strong></a>
+          <a className="brand" href="/"><span className="brand-mark">F</span><strong>Chaos Coordinator</strong></a>
         </header>
         <Outlet />
       </div>
@@ -103,7 +110,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <main className="error-page">
-      <p className="eyebrow">Family Assistant</p>
+      <p className="eyebrow">Chaos Coordinator</p>
       <h1>{title}</h1>
       <p>{detail}</p>
       <a className="button primary" href="/">

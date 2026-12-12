@@ -6,7 +6,7 @@ import { getRepositories } from "../lib/db.server";
 import { actionLabel, confidenceTone, formatDate } from "../lib/format";
 
 export function meta() {
-  return [{ title: "Review queue · Family Assistant" }];
+  return [{ title: "Review queue · Chaos Coordinator" }];
 }
 
 export async function loader({ context }: Route.LoaderArgs) {

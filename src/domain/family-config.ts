@@ -18,10 +18,9 @@ const reviewHintsSchema = z
   })
   .optional();
 
-export const familyConfigSchema = z.object({
+export const cloudFamilyConfigSchema = z.object({
   timezone: z.string().min(1, "timezone is required"),
   schoolCalendarId: z.string().min(1, "schoolCalendarId is required"),
-  gmailLabel: z.string().min(1, "gmailLabel is required"),
   children: z.array(childSchema).min(1, "At least one child must be configured"),
   defaultEventDurationMinutes: z.number().int().positive(),
   defaultAllDayReminderMinutes: z.array(z.number().int()),
@@ -30,7 +29,4 @@ export const familyConfigSchema = z.object({
   reviewHints: reviewHintsSchema,
 });
 
-export type FamilyConfig = z.infer<typeof familyConfigSchema>;
-
-export const cloudFamilyConfigSchema = familyConfigSchema.omit({ gmailLabel: true });
 export type CloudFamilyConfig = z.infer<typeof cloudFamilyConfigSchema>;

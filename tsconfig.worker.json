@@ -21,6 +21,7 @@
     ".react-router/types/**/*",
     "app/**/*",
     "workers/**/*",
+    "src/**/*",
     "react-router.config.ts",
     "vite.config.ts"
   ]

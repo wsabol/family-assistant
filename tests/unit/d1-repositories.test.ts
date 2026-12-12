@@ -21,10 +21,12 @@ import { D1MessagesRepository } from "../../src/db/d1/messages.js";
 import { D1OAuthSessionsRepository } from "../../src/db/d1/oauth-sessions.js";
 import { D1ProposedActionsRepository } from "../../src/db/d1/proposed-actions.js";
 import { D1SettingsRepository } from "../../src/db/d1/settings.js";
+import { requireFamilyDatabase } from "../../src/db/d1/family-workspace.js";
 
 const d1SchemaPaths = [
   new URL("../../d1/migrations/0001_initial.sql", import.meta.url),
   new URL("../../d1/migrations/0002_oauth_sessions.sql", import.meta.url),
+  new URL("../../d1/migrations/0003_family_workspace.sql", import.meta.url),
 ];
 
 class TestStatement implements D1PreparedStatementLike {
@@ -90,6 +92,53 @@ const familyConfig = {
 };
 
 describe("D1 repositories", () => {
+  it("keeps overlapping family records and credentials in separate databases", async () => {
+    const first = createDatabase();
+    const second = createDatabase();
+    try {
+      for (const [database, familyId, owner] of [
+        [first, "family-a", "first@example.com"],
+        [second, "family-b", "second@example.com"],
+      ] as const) {
+        database.sqlite.prepare("INSERT INTO family_workspace VALUES (1, ?, ?)").run(familyId, owner);
+        const family = await requireFamilyDatabase(database.d1, familyId);
+        expect(family).toEqual({ id: familyId, ownerEmail: owner });
+        await new D1SettingsRepository(database.d1).saveFamilyConfig({ ...familyConfig, schoolCalendarId: familyId });
+        await new D1IntegrationCredentialsRepository(database.d1).save({
+          provider: "gmail", encryptedPayload: familyId, initializationVector: "iv", expiresAt: null, scopes: [],
+        });
+        await new D1MessagesRepository(database.d1).insert({
+          gmailMessageId: "same-gmail-id", gmailThreadId: "thread", subject: familyId,
+          senderName: null, senderEmail: "teacher@example.com", receivedAt: "2026-11-01T12:00:00Z",
+          bodyText: familyId, rawBodyText: null, sourceLabel: "app-filter",
+        });
+      }
+      expect((await new D1MessagesRepository(first.d1).findById(1))?.subject).toBe("family-a");
+      expect((await new D1MessagesRepository(second.d1).findById(1))?.subject).toBe("family-b");
+      expect((await new D1SettingsRepository(first.d1).getFamilyConfig())?.schoolCalendarId).toBe("family-a");
+      expect((await new D1SettingsRepository(second.d1).getFamilyConfig())?.schoolCalendarId).toBe("family-b");
+      expect((await new D1IntegrationCredentialsRepository(first.d1).get("gmail"))?.encryptedPayload).toBe("family-a");
+      expect((await new D1IntegrationCredentialsRepository(second.d1).get("gmail"))?.encryptedPayload).toBe("family-b");
+      // A future background job must fail before operating on a mismatched binding.
+      await expect(requireFamilyDatabase(first.d1, "family-b")).rejects.toMatchObject({ status: 503 });
+      await expect(requireFamilyDatabase(second.d1, "family-a")).rejects.toMatchObject({ status: 503 });
+    } finally {
+      first.sqlite.close();
+      second.sqlite.close();
+    }
+  });
+
+  it("requires explicit database ownership and an authenticated OAuth browser", async () => {
+    const { sqlite, d1 } = createDatabase();
+    try {
+      await expect(requireFamilyDatabase(d1, "family-a")).rejects.toMatchObject({ status: 503 });
+      expect(() => new D1OAuthSessionsRepository(d1, "")).toThrow("authenticated browser");
+      expect(sqlite.prepare("SELECT * FROM family_workspace").all()).toEqual([]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it("preserves the message, action, and calendar workflow", async () => {
     const { sqlite, d1 } = createDatabase();
     try {
@@ -204,7 +253,7 @@ describe("D1 repositories", () => {
   it("consumes each OAuth state session only once", async () => {
     const { sqlite, d1 } = createDatabase();
     try {
-      const sessions = new D1OAuthSessionsRepository(d1);
+      const sessions = new D1OAuthSessionsRepository(d1, "parent-browser");
       await sessions.create({
         stateHash: "state-hash",
         service: "gmail",
@@ -212,13 +261,16 @@ describe("D1 repositories", () => {
         redirectUri: "https://app.example/auth/google/gmail/callback",
         returnTo: "/settings",
       });
-      await expect(sessions.consume("state-hash")).resolves.toEqual({
+      await expect(new D1OAuthSessionsRepository(d1, "other-browser")
+        .consume("state-hash", "gmail")).resolves.toBeNull();
+      await expect(sessions.consume("state-hash", "calendar")).resolves.toBeNull();
+      await expect(sessions.consume("state-hash", "gmail")).resolves.toEqual({
         service: "gmail",
         codeVerifier: "verifier",
         redirectUri: "https://app.example/auth/google/gmail/callback",
         returnTo: "/settings",
       });
-      await expect(sessions.consume("state-hash")).resolves.toBeNull();
+      await expect(sessions.consume("state-hash", "gmail")).resolves.toBeNull();
     } finally {
       sqlite.close();
     }
@@ -227,7 +279,7 @@ describe("D1 repositories", () => {
   it("exchanges a PKCE authorization and reads back encrypted tokens", async () => {
     const { sqlite, d1 } = createDatabase();
     try {
-      const sessions = new D1OAuthSessionsRepository(d1);
+      const sessions = new D1OAuthSessionsRepository(d1, "parent-browser");
       const credentials = new D1IntegrationCredentialsRepository(d1);
       const authorizationUrl = new URL(await createGoogleAuthorizationUrl({
         service: "gmail",
@@ -243,6 +295,14 @@ describe("D1 repositories", () => {
         GOOGLE_CLIENT_SECRET: "client-secret",
         TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
       };
+      let exchanges = 0;
+      await expect(completeGoogleAuthorization({
+        service: "gmail", code: "authorization-code", state: authorizationUrl.searchParams.get("state")!,
+        env, sessions: new D1OAuthSessionsRepository(d1, "another-browser"), credentials,
+        fetcher: async () => { exchanges++; return new Response("{}"); },
+      })).rejects.toThrow("invalid or has expired");
+      expect(exchanges).toBe(0);
+      expect(await credentials.get("gmail")).toBeNull();
       await expect(completeGoogleAuthorization({
         service: "gmail",
         code: "authorization-code",

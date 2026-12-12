@@ -21,7 +21,7 @@ const actionTypes = [
 ] as const;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.message ? `${loaderData.message.subject} · Family Assistant` : "Message · Family Assistant" }];
+  return [{ title: loaderData?.message ? `${loaderData.message.subject} · Chaos Coordinator` : "Message · Chaos Coordinator" }];
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {

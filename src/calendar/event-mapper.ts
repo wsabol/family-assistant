@@ -1,7 +1,7 @@
 import type { Message } from "../domain/message.js";
 import type { ProposedAction } from "../domain/proposed-action.js";
 import type { ApprovedActionPayload } from "../db/repositories/proposed-actions.js";
-import type { FamilyConfig } from "../config.js";
+import type { CloudFamilyConfig } from "../domain/family-config.js";
 
 export function actionToApprovedPayload(
   action: ProposedAction,
@@ -106,7 +106,7 @@ export function buildEventDescription(
   const headerLines = payload.childName ? [`For: ${payload.childName}`] : [];
   const footerLines = [
     `Gmail: ${buildGmailMessageUrl(message.gmailMessageId)}`,
-    "Created by Family Assistant.",
+    "Created by Chaos Coordinator.",
   ];
 
   return joinDescriptionSections(headerLines, detailLines, footerLines);
@@ -127,7 +127,7 @@ export function mergeEventDescriptions(
 
   return joinDescriptionSections(
     detailLines,
-    [...gmailLines, "Created by Family Assistant."],
+    [...gmailLines, "Created by Chaos Coordinator."],
   );
 }
 
@@ -150,7 +150,7 @@ function splitDescription(description: string): {
     if (!trimmed) {
       continue;
     }
-    if (trimmed === "Created by Family Assistant.") {
+    if (trimmed === "Created by Chaos Coordinator.") {
       continue;
     }
     if (trimmed === "Created by Family Executive Assistant.") {
@@ -190,7 +190,7 @@ function uniqueLines(lines: string[]): string[] {
 
 export function resolveReminderMinutes(
   payload: ApprovedActionPayload,
-  family: FamilyConfig,
+  family: CloudFamilyConfig,
 ): number[] {
   if (payload.reminderOffsetsMinutes.length > 0) {
     return payload.reminderOffsetsMinutes;
@@ -203,7 +203,7 @@ export function resolveReminderMinutes(
 
 export function computeEndAt(
   payload: ApprovedActionPayload,
-  family: FamilyConfig,
+  family: CloudFamilyConfig,
 ): string | null {
   if (payload.endAt) {
     return payload.endAt;
@@ -238,7 +238,7 @@ export interface GoogleCalendarEventInput {
 export function mapToGoogleEvent(
   payload: ApprovedActionPayload,
   message: Message,
-  family: FamilyConfig,
+  family: CloudFamilyConfig,
 ): GoogleCalendarEventInput {
   const summary = formatEventTitle(payload);
   const description = buildEventDescription(payload, message);
