@@ -2,7 +2,6 @@ import type { RouterContextProvider } from "react-router";
 
 import { cloudflareContext } from "../context";
 import { D1CalendarLinksRepository } from "../../src/db/d1/calendar-links";
-import { D1GmailSyncRepository } from "../../src/db/d1/gmail-sync";
 import { D1HealthIncidentsRepository } from "../../src/db/d1/health-incidents";
 import { D1IntegrationCredentialsRepository } from "../../src/db/d1/integration-credentials";
 import { D1MessagesRepository } from "../../src/db/d1/messages";
@@ -20,7 +19,6 @@ export function getRepositories(context: Readonly<RouterContextProvider>) {
     actions: new D1ProposedActionsRepository(db),
     calendarLinks: new D1CalendarLinksRepository(db),
     credentials: new D1IntegrationCredentialsRepository(db),
-    gmailSync: new D1GmailSyncRepository(db),
     health: new D1HealthIncidentsRepository(db),
     messages: new D1MessagesRepository(db),
     oauthSessions: new D1OAuthSessionsRepository(db, family.browserSessionHash),

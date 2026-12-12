@@ -10,7 +10,6 @@ const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
 const GOOGLE_SCOPES: Record<GoogleService, string[]> = {
-  gmail: ["https://www.googleapis.com/auth/gmail.readonly"],
   calendar: ["https://www.googleapis.com/auth/calendar.events.owned"],
 };
 
@@ -74,7 +73,6 @@ export async function createGoogleAuthorizationUrl(input: {
     scope: GOOGLE_SCOPES[input.service].join(" "),
     access_type: "offline",
     prompt: "consent",
-    include_granted_scopes: "true",
     state,
     code_challenge: codeChallenge,
     code_challenge_method: "S256",

@@ -37,6 +37,30 @@ describe("D1 migration", () => {
     }
   });
 
+  it("removes Gmail authorization and preserves Calendar authorization and message history", () => {
+    const db = new Database(":memory:");
+    try {
+      applyD1Schema(db);
+      db.exec(`
+        INSERT INTO integration_credentials (provider, encrypted_payload, initialization_vector)
+          VALUES ('gmail', 'old-gmail-token', 'iv'), ('calendar', 'calendar-token', 'iv');
+        INSERT INTO oauth_sessions
+          (state_hash, service, code_verifier, redirect_uri, expires_at, browser_session_hash)
+          VALUES
+            ('gmail-state', 'gmail', 'verifier', 'https://app.example/callback', datetime('now', '+10 minutes'), 'browser'),
+            ('calendar-state', 'calendar', 'verifier', 'https://app.example/callback', datetime('now', '+10 minutes'), 'browser');
+        INSERT INTO messages (gmail_message_id, subject, sender_email, received_at, body_text, source_label, status)
+          VALUES ('message-1', 'School post', 'teacher@example.com', datetime('now'), 'Archived content', 'School', 'processed');
+      `);
+      db.exec(readFileSync(new URL("../../d1/migrations/0005_remove_gmail_oauth.sql", import.meta.url), "utf8"));
+      expect(db.prepare("SELECT provider FROM integration_credentials").all()).toEqual([{ provider: "calendar" }]);
+      expect(db.prepare("SELECT service FROM oauth_sessions").all()).toEqual([{ service: "calendar" }]);
+      expect(db.prepare("SELECT gmail_message_id FROM messages").all()).toEqual([{ gmail_message_id: "message-1" }]);
+    } finally {
+      db.close();
+    }
+  });
+
   it("creates the consolidated history and push-model tables", () => {
     const db = new Database(":memory:");
     try {

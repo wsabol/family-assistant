@@ -3,12 +3,10 @@ import { Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/settings";
 import { GoogleTokenManager } from "../../src/cloudflare/oauth/google";
-import type { GoogleService } from "../../src/db/d1/oauth-sessions";
 import { cloudFamilyConfigSchema } from "../../src/domain/family-config";
-import { FilterIcon, SettingsIcon } from "../components/icons";
+import { SettingsIcon } from "../components/icons";
 import { cloudflareContext } from "../context";
 import { getRepositories } from "../lib/db.server";
-import { actionLabel } from "../lib/format";
 
 export function meta() {
   return [{ title: "Settings · Chaos Coordinator" }];
@@ -17,18 +15,15 @@ export function meta() {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const env = context.get(cloudflareContext).env;
   const { credentials, settings } = getRepositories(context);
-  const [config, filters, gmail, calendar] = await Promise.all([
+  const [config, calendar] = await Promise.all([
     settings.getFamilyConfig(),
-    settings.listEmailFilters(),
-    credentials.get("gmail"),
     credentials.get("calendar"),
   ]);
   return {
     config,
-    filters,
-    connections: { gmail: Boolean(gmail), calendar: Boolean(calendar) },
+    calendarConnected: Boolean(calendar),
     notice: new URL(request.url).searchParams.get("updated"),
-    connected: new URL(request.url).searchParams.get("connected"),
+    connected: new URL(request.url).searchParams.get("connected") === "calendar",
     oauthError: new URL(request.url).searchParams.get("oauth_error"),
     oauthReady: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.TOKEN_ENCRYPTION_KEY),
   };
@@ -48,19 +43,9 @@ export async function action({ context, request }: Route.ActionArgs) {
   const intent = field(formData, "intent");
   const { credentials, settings } = getRepositories(context);
   try {
-    if (intent === "add-filter") {
-      const ruleType = field(formData, "ruleType");
-      if (ruleType !== "sender_domain" && ruleType !== "sender_email") throw new Error("Choose a valid filter type");
-      await settings.createEmailFilter(ruleType, field(formData, "pattern"));
-    } else if (intent === "toggle-filter") {
-      await settings.setEmailFilterEnabled(Number(field(formData, "filterId")), field(formData, "enabled") === "true");
-    } else if (intent === "delete-filter") {
-      await settings.deleteEmailFilter(Number(field(formData, "filterId")));
-    } else if (intent === "disconnect-google") {
-      const service = field(formData, "service");
-      if (service !== "gmail" && service !== "calendar") throw new Error("Choose a valid Google service");
+    if (intent === "disconnect-calendar") {
       const env = context.get(cloudflareContext).env;
-      await new GoogleTokenManager(env, credentials).disconnect(service);
+      await new GoogleTokenManager(env, credentials).disconnect("calendar");
     } else if (intent === "save-family") {
       const childCount = Number(field(formData, "childCount"));
       const children = Array.from({ length: childCount }, (_, index) => ({
@@ -101,36 +86,15 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
   return (
     <main className="page settings-page">
       <header className="page-header">
-        <div><p className="eyebrow">Workspace controls</p><h1>Settings</h1><p className="page-intro">Choose which senders matter and keep family context in one place.</p></div>
+        <div><p className="eyebrow">Workspace controls</p><h1>Settings</h1><p className="page-intro">Manage family context and your calendar connection.</p></div>
       </header>
       {loaderData.notice && <div className="notice success">Settings saved.</div>}
-      {loaderData.connected && <div className="notice success">{loaderData.connected === "gmail" ? "Gmail" : "Google Calendar"} connected.</div>}
+      {loaderData.connected && <div className="notice success">Google Calendar connected.</div>}
       {loaderData.oauthError && <div className="notice error">Google authorization failed: {loaderData.oauthError}</div>}
       {actionData?.error && <div className="notice error">{actionData.error}</div>}
 
       <section className="settings-section">
-        <div className="section-copy"><span className="section-icon"><FilterIcon /></span><h2>Email filters</h2><p>Only messages from an allowed address or domain enter the assistant. Gmail labels are no longer required.</p></div>
-        <div className="panel settings-panel">
-          <Form method="post" className="filter-form">
-            <label>Match by<select name="ruleType" defaultValue="sender_domain"><option value="sender_domain">Sender domain</option><option value="sender_email">Exact email address</option></select></label>
-            <label>Address or domain<input name="pattern" required placeholder="school.example" /></label>
-            <button className="button primary" name="intent" value="add-filter">Add filter</button>
-          </Form>
-          <div className="filter-list">
-            {loaderData.filters.length ? loaderData.filters.map((filter) => (
-              <div className="filter-row" key={filter.id}>
-                <span className={`filter-state ${filter.enabled ? "enabled" : ""}`}><FilterIcon /></span>
-                <div><strong>{filter.pattern}</strong><small>{actionLabel(filter.ruleType)}</small></div>
-                <Form method="post"><input type="hidden" name="filterId" value={filter.id} /><input type="hidden" name="enabled" value={String(!filter.enabled)} /><button className="text-action" name="intent" value="toggle-filter">{filter.enabled ? "Pause" : "Enable"}</button></Form>
-                <Form method="post"><input type="hidden" name="filterId" value={filter.id} /><button className="text-action danger-text" name="intent" value="delete-filter">Remove</button></Form>
-              </div>
-            )) : <div className="inline-empty"><strong>No sender filters yet</strong><span>Add a school domain or exact sender above.</span></div>}
-          </div>
-        </div>
-      </section>
-
-      <section className="settings-section">
-        <div className="section-copy"><span className="section-icon"><SettingsIcon /></span><h2>Family context</h2><p>This information helps interpret grade levels, dates, reminders, and whose calendar an email affects.</p></div>
+        <div className="section-copy"><span className="section-icon"><SettingsIcon /></span><h2>Family context</h2><p>This information helps interpret grade levels, dates, reminders, and which child a school item applies to.</p></div>
         <Form method="post" className="panel settings-panel family-form">
           <input type="hidden" name="childCount" value={children.length} />
           <div className="form-grid">
@@ -156,16 +120,27 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       </section>
 
       <section className="settings-section">
-        <div className="section-copy"><h2>Connections</h2><p>Connect only the Google access this workspace needs. You can disconnect and revoke stored authorization at any time.</p></div>
+        <div className="section-copy"><h2>Connections</h2><p>Connect a calendar you own to receive approved school events.</p></div>
         <div className="connection-grid">
-          <ConnectionCard service="gmail" name="Gmail" connected={loaderData.connections.gmail} oauthReady={loaderData.oauthReady} description="Reads messages that match your sender rules." />
-          <ConnectionCard service="calendar" name="Google Calendar" connected={loaderData.connections.calendar} oauthReady={loaderData.oauthReady} description="Creates approved events on calendars you own." />
+          <CalendarConnection connected={loaderData.calendarConnected} oauthReady={loaderData.oauthReady} />
         </div>
       </section>
     </main>
   );
 }
 
-function ConnectionCard({ service, name, connected, oauthReady, description }: { service: GoogleService; name: string; connected: boolean; oauthReady: boolean; description: string }) {
-  return <article className="panel connection-card"><div><span className={`connection-logo ${service}`}>{name.charAt(0)}</span><div><h3>{name}</h3><p>{description}</p></div></div><div className="connection-actions"><span className={`status-badge ${connected ? "resolved" : "neutral"}`}>{connected ? "Connected" : "Not connected"}</span>{connected ? <Form method="post"><input type="hidden" name="service" value={service} /><button className="text-action danger-text" name="intent" value="disconnect-google">Disconnect</button></Form> : oauthReady ? <Link className="button secondary" to={`/auth/google/${service}/start`}>Connect</Link> : <small>OAuth not configured</small>}</div></article>;
+function CalendarConnection({ connected, oauthReady }: { connected: boolean; oauthReady: boolean }) {
+  return (
+    <article className="panel connection-card">
+      <div><span className="connection-logo calendar">G</span><div><h3>Google Calendar</h3><p>Creates approved events on calendars you own.</p></div></div>
+      <div className="connection-actions">
+        <span className={`status-badge ${connected ? "resolved" : "neutral"}`}>{connected ? "Connected" : "Not connected"}</span>
+        {connected ? (
+          <Form method="post"><button className="text-action danger-text" name="intent" value="disconnect-calendar">Disconnect</button></Form>
+        ) : oauthReady ? (
+          <Link className="button secondary" to="/auth/google/calendar/start">Connect</Link>
+        ) : <small>Calendar authorization is unavailable.</small>}
+      </div>
+    </article>
+  );
 }

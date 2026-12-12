@@ -55,7 +55,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
       {ready
         ? <button className="button primary" disabled={busy} onClick={signIn}>{busy ? "Signing in…" : "Sign in with Google"}</button>
         : <p>Sign-in is being set up. Please check back soon.</p>}
-      <p className="page-intro">You'll connect Gmail and Calendar separately when you're ready.</p>
+      <p className="page-intro">You can connect Google Calendar later from Settings.</p>
     </section>
     <p><Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link></p>
   </main>;

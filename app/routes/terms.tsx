@@ -18,13 +18,13 @@ export default function Terms({ loaderData }: Route.ComponentProps) {
       <p>These Terms govern your use of {loaderData.appName}. By connecting an account or using the service, you agree to these Terms.</p>
 
       <h2>Purpose of the service</h2>
-      <p>{loaderData.appName} is a family organization tool. It can review messages from senders you select, propose calendar events and tasks, and create or update Google Calendar events after approval. The service is not a school, emergency service, or professional adviser.</p>
+      <p>{loaderData.appName} is a family organization tool. It can organize imported ParentSquare records, propose calendar events and tasks, and create or update Google Calendar events after approval. The service is not a school, emergency service, or professional adviser.</p>
 
       <h2>Your responsibilities</h2>
       <p>You are responsible for the accounts and information you connect, for ensuring you have authority to process that information, for keeping access to the service secure, and for reviewing proposed actions before relying on them. You may not use the service unlawfully, to access another person’s account without permission, or to interfere with the service.</p>
 
       <h2>Google services and permissions</h2>
-      <p>You may authorize read-only access to Gmail and event access to Google calendars you own. You can revoke access at any time through the service or your Google Account. Google services are governed by Google’s own terms and policies.</p>
+      <p>You may authorize event access to Google calendars you own. You can revoke access at any time through the service or your Google Account. Google services are governed by Google’s own terms and policies.</p>
 
       <h2>AI-generated results</h2>
       <p>Proposed dates, tasks, summaries, and event details may be generated using artificial intelligence. AI output can be incomplete or incorrect. You are responsible for checking important dates, instructions, and event details against the original message.</p>

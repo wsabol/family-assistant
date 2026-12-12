@@ -11,6 +11,6 @@ export default [
   route("about", "routes/about.tsx"),
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
-  route("auth/google/:service/start", "routes/auth-google-start.tsx"),
-  route("auth/google/:service/callback", "routes/auth-google-callback.tsx"),
+  route("auth/google/calendar/start", "routes/auth-google-start.tsx"),
+  route("auth/google/calendar/callback", "routes/auth-google-callback.tsx"),
 ] satisfies RouteConfig;

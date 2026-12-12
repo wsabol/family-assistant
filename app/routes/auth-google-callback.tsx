@@ -1,18 +1,11 @@
 import { redirect } from "react-router";
 
 import type { Route } from "./+types/auth-google-callback";
-import type { GoogleService } from "../../src/db/d1/oauth-sessions";
 import { completeGoogleAuthorization } from "../../src/cloudflare/oauth/google";
 import { cloudflareContext } from "../context";
 import { getRepositories } from "../lib/db.server";
 
-function serviceFromParam(value: string | undefined): GoogleService {
-  if (value === "gmail" || value === "calendar") return value;
-  throw new Response("Unknown Google service", { status: 404 });
-}
-
-export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const service = serviceFromParam(params.service);
+export async function loader({ context, request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const error = url.searchParams.get("error");
   if (error) return redirect(`/settings?oauth_error=${encodeURIComponent(error)}`);
@@ -24,14 +17,14 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   const { credentials, oauthSessions } = getRepositories(context);
   try {
     const returnTo = await completeGoogleAuthorization({
-      service,
+      service: "calendar",
       code,
       state,
       env,
       sessions: oauthSessions,
       credentials,
     });
-    return redirect(`${returnTo}?connected=${service}`);
+    return redirect(`${returnTo}?connected=calendar`);
   } catch (callbackError) {
     const message = callbackError instanceof Error ? callbackError.message : String(callbackError);
     return redirect(`/settings?oauth_error=${encodeURIComponent(message)}`);

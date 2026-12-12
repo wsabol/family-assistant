@@ -15,4 +15,4 @@ Enable the Google Calendar API and register a Web application OAuth client. Conf
 
 Use `https://chaoscoordinator.ai/about`, `/privacy`, and `/terms` for the public app information. Before any verification submission, check that the pages describe the actual deployed ParentSquare and Calendar behavior and that the public operator and privacy contact configuration are complete. Prepare a walkthrough that shows authorization, selection of the owned school calendar, an approved event write, and disconnection. Check Google's current verification requirements at that time.
 
-The repo still contains older OAuth routes and copy. The ParentSquare pilot setup uses no Gmail grant.
+The pilot requests only the Calendar events scope. The migration removes old Gmail tokens and pending Gmail sessions from D1. If you previously granted Gmail access, you can revoke the old grant in your Google Account and reconnect Calendar if needed. Remove the old Gmail callback and scope from the OAuth client configuration when updating the deployment.
