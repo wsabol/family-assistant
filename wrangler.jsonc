@@ -1,10 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "family-assistant",
+  "account_id": "78ad9e9b375f356c309e38ac02d8f7df",
   "main": "./workers/app.ts",
-  "routes": [
-    { "pattern": "chaoscoordinator.ai", "custom_domain": true }
-  ],
+  // Add the chaoscoordinator.ai custom domain once its zone is available in this account.
+  "workers_dev": true,
   "compatibility_date": "2026-10-17",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
@@ -12,6 +12,7 @@
   },
   "upload_source_maps": true,
   "vars": {
+    "FAMILY_ID": "family-assistant",
     "APP_NAME": "Chaos Coordinator",
     "AI_MODEL": "gpt-4o-mini",
     "LEGAL_OPERATOR_NAME": "Will Sabol",
@@ -21,6 +22,7 @@
     {
       "binding": "DB",
       "database_name": "family-assistant",
+      "database_id": "517a45bb-76ff-4781-936c-84c5abea4441",
       "migrations_dir": "d1/migrations"
     }
   ]
