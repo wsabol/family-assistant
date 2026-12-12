@@ -37,7 +37,3 @@ export function ArrowIcon(props: IconProps) {
 export function MailIcon(props: IconProps) {
   return <Icon {...props}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></Icon>;
 }
-
-export function FilterIcon(props: IconProps) {
-  return <Icon {...props}><path d="M4 5h16M7 12h10M10 19h4" /></Icon>;
-}

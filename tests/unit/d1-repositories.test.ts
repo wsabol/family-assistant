@@ -14,7 +14,6 @@ import type {
   D1Value,
 } from "../../src/db/d1/client.js";
 import { D1CalendarLinksRepository } from "../../src/db/d1/calendar-links.js";
-import { D1GmailSyncRepository } from "../../src/db/d1/gmail-sync.js";
 import { D1HealthIncidentsRepository } from "../../src/db/d1/health-incidents.js";
 import { D1IntegrationCredentialsRepository } from "../../src/db/d1/integration-credentials.js";
 import { D1MessagesRepository } from "../../src/db/d1/messages.js";
@@ -210,36 +209,12 @@ describe("D1 repositories", () => {
     }
   });
 
-  it("stores settings, filters, push state, and health incidents", async () => {
+  it("stores settings and health incidents", async () => {
     const { sqlite, d1 } = createDatabase();
     try {
       const settings = new D1SettingsRepository(d1);
       await settings.saveFamilyConfig(familyConfig);
       expect(await settings.getFamilyConfig()).toEqual(familyConfig);
-      const filterId = await settings.createEmailFilter("sender_domain", "@school.example");
-      expect(await settings.senderMatches("teacher@school.example")).toBe(true);
-      expect(await settings.senderMatches("friend@example.net")).toBe(false);
-      await settings.setEmailFilterEnabled(filterId, false);
-      expect(await settings.senderMatches("teacher@school.example")).toBe(false);
-
-      const sync = new D1GmailSyncRepository(d1);
-      await sync.saveWatch("parent@example.com", "100", "2026-10-24T00:00:00Z");
-      const eventId = await sync.recordNotification(
-        "pubsub-event-1",
-        "parent@example.com",
-        "101",
-      );
-      expect(eventId).toBeTypeOf("number");
-      expect(await sync.recordNotification(
-        "pubsub-event-1",
-        "parent@example.com",
-        "101",
-      )).toBeNull();
-      expect(await sync.getState("PARENT@example.com")).toMatchObject({
-        lastHistoryId: "100",
-        lastNotificationAt: expect.any(String),
-      });
-
       const incidents = new D1HealthIncidentsRepository(d1);
       const first = await incidents.recordOpen("test", "First");
       const updated = await incidents.recordOpen("test", "Updated");
@@ -256,21 +231,20 @@ describe("D1 repositories", () => {
       const sessions = new D1OAuthSessionsRepository(d1, "parent-browser");
       await sessions.create({
         stateHash: "state-hash",
-        service: "gmail",
+        service: "calendar",
         codeVerifier: "verifier",
-        redirectUri: "https://app.example/auth/google/gmail/callback",
+        redirectUri: "https://app.example/auth/google/calendar/callback",
         returnTo: "/settings",
       });
       await expect(new D1OAuthSessionsRepository(d1, "other-browser")
-        .consume("state-hash", "gmail")).resolves.toBeNull();
-      await expect(sessions.consume("state-hash", "calendar")).resolves.toBeNull();
-      await expect(sessions.consume("state-hash", "gmail")).resolves.toEqual({
-        service: "gmail",
+        .consume("state-hash", "calendar")).resolves.toBeNull();
+      await expect(sessions.consume("state-hash", "calendar")).resolves.toEqual({
+        service: "calendar",
         codeVerifier: "verifier",
-        redirectUri: "https://app.example/auth/google/gmail/callback",
+        redirectUri: "https://app.example/auth/google/calendar/callback",
         returnTo: "/settings",
       });
-      await expect(sessions.consume("state-hash", "gmail")).resolves.toBeNull();
+      await expect(sessions.consume("state-hash", "calendar")).resolves.toBeNull();
     } finally {
       sqlite.close();
     }
@@ -282,13 +256,14 @@ describe("D1 repositories", () => {
       const sessions = new D1OAuthSessionsRepository(d1, "parent-browser");
       const credentials = new D1IntegrationCredentialsRepository(d1);
       const authorizationUrl = new URL(await createGoogleAuthorizationUrl({
-        service: "gmail",
+        service: "calendar",
         clientId: "client-id",
-        redirectUri: "https://app.example/auth/google/gmail/callback",
+        redirectUri: "https://app.example/auth/google/calendar/callback",
         sessions,
       }));
       expect(authorizationUrl.searchParams.get("code_challenge_method")).toBe("S256");
-      expect(authorizationUrl.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/gmail.readonly");
+      expect(authorizationUrl.searchParams.get("include_granted_scopes")).toBeNull();
+      expect(authorizationUrl.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/calendar.events.owned");
 
       const env = {
         GOOGLE_CLIENT_ID: "client-id",
@@ -297,14 +272,14 @@ describe("D1 repositories", () => {
       };
       let exchanges = 0;
       await expect(completeGoogleAuthorization({
-        service: "gmail", code: "authorization-code", state: authorizationUrl.searchParams.get("state")!,
+        service: "calendar", code: "authorization-code", state: authorizationUrl.searchParams.get("state")!,
         env, sessions: new D1OAuthSessionsRepository(d1, "another-browser"), credentials,
         fetcher: async () => { exchanges++; return new Response("{}"); },
       })).rejects.toThrow("invalid or has expired");
       expect(exchanges).toBe(0);
-      expect(await credentials.get("gmail")).toBeNull();
+      expect(await credentials.get("calendar")).toBeNull();
       await expect(completeGoogleAuthorization({
-        service: "gmail",
+        service: "calendar",
         code: "authorization-code",
         state: authorizationUrl.searchParams.get("state")!,
         env,
@@ -314,11 +289,11 @@ describe("D1 repositories", () => {
           access_token: "access-token",
           refresh_token: "refresh-token",
           expires_in: 3600,
-          scope: "https://www.googleapis.com/auth/gmail.readonly",
+          scope: "https://www.googleapis.com/auth/calendar.events.owned",
         }), { status: 200, headers: { "Content-Type": "application/json" } }),
       })).resolves.toBe("/settings");
-      expect((await credentials.get("gmail"))?.encryptedPayload).not.toContain("access-token");
-      await expect(new GoogleTokenManager(env, credentials).getAccessToken("gmail"))
+      expect((await credentials.get("calendar"))?.encryptedPayload).not.toContain("access-token");
+      await expect(new GoogleTokenManager(env, credentials).getAccessToken("calendar"))
         .resolves.toBe("access-token");
     } finally {
       sqlite.close();

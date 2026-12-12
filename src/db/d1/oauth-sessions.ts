@@ -1,6 +1,6 @@
 import type { D1DatabaseLike } from "./client.js";
 
-export type GoogleService = "gmail" | "calendar";
+export type GoogleService = "calendar";
 
 export interface OAuthSession {
   service: GoogleService;
