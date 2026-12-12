@@ -1,68 +1,19 @@
-# Scheduling
+# Pilot scheduling
 
-Family Assistant runs as short-lived batch jobs on a schedule. Use the unified scheduler commands:
+These are planned jobs for the ParentSquare pilot. Start with a manual import command and schedule it after sign-in, discovery, and repeat imports work on the household's Mac.
 
-```bash
-npm run build
-npm run scheduler:generate   # write platform artifacts to scheduler/
-npm run scheduler:install    # install and enable jobs on this machine
-```
+| Job | Location | Responsibility |
+| --- | --- | --- |
+| ParentSquare import | Mac under the parent's user account | Fetch a bounded window of records and upload new or changed data. |
+| Interpretation | Scheduled Cloudflare Worker | Claim pending D1 revisions, interpret them, and reconcile related school events and actions. |
+| Delivery | Cloudflare background job | Write approved Calendar changes and send due reminders, digests, or reconnect notices. |
 
-`launchd:generate` and `launchd:load` are aliases for the commands above.
+## Mac authentication and recovery
 
-## Job manifest
+Keep the importer running under the parent’s Mac user account so it can reuse its session between polls. Store ParentSquare credentials in macOS Keychain. Keep the authenticated session in memory between polls and use a separate Keychain entry for the household-scoped upload token. ParentSquare passwords, cookies, and MFA codes stay on the Mac. Use MFA codes only to complete the active challenge.
 
-[`config/scheduler.json`](../config/scheduler.json) is the single source of truth:
+After a restart or session expiry, the importer can sign in again using Keychain credentials. If ParentSquare requires MFA, pause fetching and report **Reconnect required**. The parent completes the challenge locally. Retry transient failures with backoff. Keep the last successful sync time visible if the Mac sleeps or goes offline.
 
-| Job | Command | Schedule |
-|-----|---------|----------|
-| watcher | `watch` | Every 5 minutes |
-| worker | `work` | Every 5 minutes |
-| calendar-writer | `write-calendar` | Every 5 minutes |
-| digest | `digest` | Daily at 8:00 PM local |
-| health | `health` | Every 15 minutes |
+## Cloudflare retries
 
-## macOS (launchd)
-
-Artifacts: `scheduler/launchd/*.plist` (also copied to `launchd/` for compatibility).
-
-Install copies plists to `~/Library/LaunchAgents` and runs `launchctl bootstrap`.
-
-## Linux (systemd)
-
-Artifacts: `scheduler/systemd/*.service` and `*.timer` in `~/.config/systemd/user/`.
-
-Requires `systemctl --user`. For jobs to run when you are logged out, enable user lingering:
-
-```bash
-sudo loginctl enable-linger $USER
-```
-
-### Cron fallback
-
-If systemd is unavailable, use `scheduler/crontab.txt` as a reference and merge lines into your user crontab (`crontab -e`).
-
-## Windows (Task Scheduler)
-
-Artifacts: `scheduler/windows/register-*.ps1`
-
-Run install from an elevated PowerShell if task registration fails:
-
-```powershell
-npm run scheduler:install
-```
-
-## Environment
-
-Scheduled jobs need access to your `.env` file in the project root. systemd units reference `EnvironmentFile`. launchd inherits a minimal environment — ensure paths in `.env` are absolute or relative to `WorkingDirectory`.
-
-## Manual runs
-
-All pipeline commands work without a scheduler:
-
-```bash
-npm run dev -- watch
-npm run dev -- work
-npm run dev -- write-calendar
-npm run dev -- health
-```
+A committed source revision is the unit of interpretation. Claim pending work with a recoverable lease, requeue expired leases, and make results idempotent when a revision is processed again. Write the latest source status only after a successful import. Keep notification delivery separate from sync so a reconnect or replay does not resend old reminders.

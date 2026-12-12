@@ -24,11 +24,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: Typecheck Cloudflare app
+        run: npm run web:typecheck
 
-      - name: Build
-        run: npm run build
+      - name: Build Cloudflare app
+        run: npm run web:build
 
       - name: Test
         run: npm test

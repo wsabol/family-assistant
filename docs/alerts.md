@@ -1,57 +1,13 @@
-# Alerts
+# Pilot notifications
 
-Family Assistant can notify you when Gmail or Calendar authentication fails, or when health checks detect other integration problems.
+Email is the planned outbound channel for the ParentSquare pilot. The dashboard also shows sync status and pending review. There is no inbound email or SMS flow.
 
-## Configuration
+| Notification | When it is useful |
+| --- | --- |
+| Digest | A summary of upcoming school events, deadlines, preparation, and important changes, with source links. |
+| Reminder | A dated item still needs action, such as returning a permission slip or bringing supplies. |
+| Reconnect | ParentSquare requires local sign-in or MFA. Include the last successful sync time and point the parent to the Mac. |
 
-Add to `.env`:
+Let parents opt into digests and reminders. Schedule from the household time zone. Track attempts by household, item, and reminder time so retries do not send duplicates. If the Mac stops reporting, show stale data and the last successful sync instead of assuming MFA is required. MCP and chat should report stale data when answering from a delayed import.
 
-```env
-ALERT_WEBHOOK_URL=https://your-webhook.example/hooks/abc123
-```
-
-Generic webhooks receive a JSON POST:
-
-```json
-{
-  "incidentType": "gmail_auth",
-  "status": "open",
-  "message": "Request had invalid authentication credentials.",
-  "timestamp": "2026-02-01T20:15:00.000Z"
-}
-```
-
-When an incident resolves, a second notification is sent with `"status": "resolved"`.
-
-Slack and Discord webhook URLs are detected automatically and receive their required `text` or `content` payload shape. n8n and other generic HTTP receivers receive the JSON object above.
-
-## When alerts fire
-
-- **`family-assistant health`** — run manually or on a schedule (every 15 minutes via scheduler)
-- **Pipeline auth failures** — `watch` and `write-calendar` record Gmail/Calendar 401/403 errors
-
-Alerts are deduplicated: one notification per open incident until it resolves.
-
-## Test your setup
-
-1. Set `ALERT_WEBHOOK_URL` in `.env`
-2. Start the admin UI: `npm run dev -- admin`
-3. Open **Health** → **Send test alert**
-
-Or run a health check:
-
-```bash
-npm run dev -- health
-```
-
-## Admin UI
-
-The admin dashboard at `http://127.0.0.1:3848/health` (default) shows open incidents and recent history.
-
-## Doctor
-
-`npm run doctor` validates `ALERT_WEBHOOK_URL` shape when set.
-
-## Privacy
-
-Alerts stay on your infrastructure. Family Assistant does not send telemetry to the project maintainer.
+Calendar delivery is separate and optional. See [Google Calendar setup](google-cloud-setup.md).

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Family Assistant is pre-1.0 software. Security fixes are applied on the `main` branch. There are no long-term release branches yet.
+Chaos Coordinator is pre-1.0 software. Security fixes are applied on the `main` branch. There are no long-term release branches yet.
 
 ## Reporting a vulnerability
 
@@ -18,21 +18,9 @@ You should receive a response within a few business days. If the report is accep
 
 ## Security model
 
-Family Assistant is designed to run **locally on your machine**:
+The web app uses Cloudflare Workers and D1. Private requests require verified Firebase sign-in and access to the provisioned family workspace. The ParentSquare ingestion endpoint uses a separate importer token. Keep Worker secrets, OAuth encryption keys, family records, and local `.dev.vars` out of version control.
 
-- The review UI binds to localhost only.
-- OAuth tokens and the SQLite database stay in paths you configure (defaults under `./data/`).
-- School email content is stored locally for audit and reprocessing.
-- The app does not send email or modify calendar events without explicit human approval.
-
-When self-hosting, protect:
-
-- `.env` (API keys and OAuth client secret)
-- `GOOGLE_TOKEN_PATH` and `GOOGLE_CALENDAR_TOKEN_PATH`
-- `DATABASE_PATH`
-- `config/family.json`
-
-These files are gitignored by default. Back them up securely and do not commit them.
+See [family access](docs/family-access.md) and [pilot scheduling](docs/scheduling.md) for the authentication boundaries.
 
 ## Dependency updates
 

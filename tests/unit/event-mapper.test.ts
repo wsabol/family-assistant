@@ -16,7 +16,6 @@ import {
 const family = {
   timezone: "America/Chicago",
   schoolCalendarId: "calendar-id",
-  gmailLabel: "School",
   children: [],
   defaultEventDurationMinutes: 60,
   defaultAllDayReminderMinutes: [1080],
@@ -146,7 +145,7 @@ describe("mapToGoogleEvent", () => {
         "Bring lunch",
         "",
         `Gmail: ${buildGmailMessageUrl("gmail-123")}`,
-        "Created by Family Assistant.",
+        "Created by Chaos Coordinator.",
       ].join("\n"),
     );
     expect(event.description).not.toContain("Source:");
@@ -216,7 +215,7 @@ describe("mergeEventDescriptions", () => {
         "Bring lunch",
         "",
         "Gmail: https://mail.google.com/mail/u/0/#all/original",
-        "Created by Family Assistant.",
+        "Created by Chaos Coordinator.",
       ].join("\n"),
       [
         "For: Harlee",
@@ -224,7 +223,7 @@ describe("mergeEventDescriptions", () => {
         "Bus leaves at 8:15.",
         "",
         "Gmail: https://mail.google.com/mail/u/0/#all/update",
-        "Created by Family Assistant.",
+        "Created by Chaos Coordinator.",
       ].join("\n"),
     );
 
@@ -236,7 +235,7 @@ describe("mergeEventDescriptions", () => {
         "",
         "Gmail: https://mail.google.com/mail/u/0/#all/original",
         "Gmail: https://mail.google.com/mail/u/0/#all/update",
-        "Created by Family Assistant.",
+        "Created by Chaos Coordinator.",
       ].join("\n"),
     );
   });
@@ -244,7 +243,7 @@ describe("mergeEventDescriptions", () => {
   it("normalizes old metadata footers into the current Gmail link format", () => {
     const merged = mergeEventDescriptions(
       "For: Harlee\nCreated by Family Executive Assistant.\nGmail message ID: gmail-123",
-      "For: Harlee\nCreated by Family Assistant.",
+      "For: Harlee\nCreated by Chaos Coordinator.",
     );
 
     expect(merged).toContain(`Gmail: ${buildGmailMessageUrl("gmail-123")}`);

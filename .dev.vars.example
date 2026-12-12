@@ -1,0 +1,17 @@
+# Copy to .dev.vars for local Worker development. Keep real secrets private.
+AI_API_KEY=
+PARENTSQUARE_INGEST_TOKEN=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Generate with: openssl rand -base64 32
+TOKEN_ENCRYPTION_KEY=
+
+# One deployment/database per family; see docs/family-access.md.
+FAMILY_ID=
+FIREBASE_PROJECT_ID=
+FIREBASE_API_KEY=
+FIREBASE_AUTH_DOMAIN=
+
+# Required before publishing Privacy and Terms for OAuth verification.
+LEGAL_OPERATOR_NAME=Will Sabol
+PRIVACY_CONTACT_EMAIL=wsabol39@gmail.com

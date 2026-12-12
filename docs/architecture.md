@@ -1,79 +1,41 @@
-# Architecture
+# ParentSquare pilot architecture
 
-Family Assistant is a local pipeline that turns labeled school emails into approved Google Calendar events. Each stage has a narrow responsibility; crossing boundaries (for example, the worker writing to Calendar) is intentionally prevented.
-
-## Pipeline overview
+The Mac reads ParentSquare. Cloudflare stores and interprets school records and serves the dashboard, chat, and read-only MCP. The existing React Router Worker, D1, family authentication, and event extraction and review logic are starting points. The current ingestion endpoint accepts ParentSquare batches with interpretation fields already populated. The importer, cloud interpretation job, revision history, new dashboard, and MCP are planned work. The flow below describes the pilot design.
 
 ```mermaid
-flowchart LR
-  Gmail[Gmail labeled messages] --> Watch[watch]
-  Watch --> Queue[(SQLite messages)]
-  Queue --> Work[work / AI]
-  Work --> Proposed[(proposed_actions)]
-  Proposed --> MemoryMatch{high-confidence internal repeat/update?}
-  MemoryMatch -->|yes| Approved[approved actions]
-  MemoryMatch -->|no| AutoApprove{confidence 1.0?}
-  AutoApprove -->|yes| Approved[approved actions]
-  AutoApprove -->|no| Review[review UI / CLI]
-  Review -->|approved| Approved
-  Approved --> Write[write-calendar]
-  Write --> Calendar[Google Calendar]
-  Write --> Links[(calendar_links)]
+flowchart TD
+    PS[ParentSquare] --> Mac[Mac importer]
+    Mac --> Ingest[Cloudflare ingestion]
+    Ingest --> DB[(D1 school records)]
+    DB --> Job[Interpretation job]
+    Job --> Memory[(D1 events and actions)]
+    Memory --> App[Dashboard and chat]
+    Memory --> MCP[Read-only MCP]
+    Memory --> Delivery[Calendar and email]
 ```
 
-## Stages
+## Import and ingestion
 
-| Command | Module | Responsibility |
-|---------|--------|----------------|
-| `watch` | `src/gmail/` | Poll Gmail, normalize messages, dedupe by `gmail_message_id`, queue for processing |
-| `work` | `src/ai/` | Extract actions, compare them contextually with completed internal actions, and auto-approve perfect-confidence new actions or high-confidence repeats and updates |
-| `review` | `src/review/` | Local web UI (localhost) and CLI approve/reject for actions that are not auto-approved; preserve original vs approved payloads |
-| `write-calendar` | `src/calendar/` | Create approved events, link internal repeats, and apply matched updates with reverse-chronological revision notes |
+Run the read-only Python `parentsquare-client` on the Mac. Discover parent-visible students, schools, and classroom groups, then fetch recent school and group posts and upcoming events. Include source IDs, URLs, timestamps, and child or group links when available. Re-read a recent window each run to capture edits. Record the coverage and time of the latest successful sync.
 
-### Boundaries
+The ingestion endpoint verifies a dedicated household-scoped importer token and uses the configured family database. It validates and upserts source records by household and ParentSquare identity and compares normalized content hashes. An identical copy leaves interpretation state unchanged. A changed post creates a revision, which can be processed again. Preserve source memberships when the same post appears in multiple feeds. ParentSquare credentials and cookies stay on the Mac.
 
-- **Watcher** does not call AI or Calendar.
-- **Worker** does not write Calendar; matching and automatic approval use only internal completed actions as event memory.
-- **Calendar writer** only processes approved actions and skips actions that already have a calendar link.
+## Interpretation
 
-## Data model
+A scheduled Worker claims pending source revisions from D1. It extracts events, dates, deadlines, instructions, and child scope, then compares each item with likely matches using school, group, child, and date. Keep the source record and the interpretation separately so a rule change or retry can reprocess a revision without changing its evidence.
 
-SQLite (WAL mode) with versioned migrations in `migrations/`.
+| Result | Interpretation |
+| --- | --- |
+| Repeat | Link the source to the existing event. Create no additional event. |
+| Reminder | Link to the existing event and capture any new instruction. |
+| Update or cancellation | Record the change and link the evidence. Hold ambiguous matches for review before any external write. |
+| New event or action | Create a source-linked item. A single post can yield several items. |
+| Informational | Keep it available for search. Exclude it from reminders and calendar writes. |
 
-Key tables:
+School or group membership can suggest who a post applies to. Keep uncertain child assignments open. Preserve links from every interpreted item to the source revisions that support it. Treat missing posts from a bounded fetch as inconclusive. A missing post alone does not establish cancellation.
 
-- `messages` — source emails and processing status (`queued`, `processing`, `completed`, `failed`)
-- `proposed_actions` — AI extractions with status (`awaiting_review`, `approved`, `rejected`, `superseded`, `writing`, `completed`, `failed`)
-- `calendar_links` — maps `proposed_action_id` to Google Calendar event ID (unique index prevents duplicates)
+## Reads and delivery
 
-Audit fields:
+The dashboard, chat, and MCP read the same household data, including source links and sync freshness. MCP exposes parent-facing reads only. A separate delivery job handles approved Calendar changes and outbound email. Record external event IDs and delivery attempts so retries remain safe. Review uncertain decisions before changing an external event or sending a reminder.
 
-- `original_payload_json` — never overwritten (AI output at extraction time)
-- `approved_payload_json` — set when an action is auto-approved, or when a human approves or edits from the review UI
-- `matched_action_id`, `event_relationship`, and dedupe fields — preserve internal identity decisions and their reasoning
-
-## Reprocessing
-
-`reprocess <message-id>` marks existing `awaiting_review` and `approved` actions as `superseded`, resets the message to `queued`, and runs AI extraction again. Prior records remain for audit.
-
-## Stale recovery
-
-`STALE_PROCESSING_MINUTES` (default 30) resets stuck `processing` messages and `writing` actions so a crashed run can resume.
-
-## Configuration
-
-| File | Purpose |
-|------|---------|
-| `.env` | Paths, secrets, batch limits (see `.env.example`) |
-| `config/family.json` | Timezone, children, Gmail label, calendar ID (see `config/family.example.json`) |
-
-Grade is computed at runtime from `startedKindergarten`; it is not stored in config.
-
-## Automation
-
-On macOS, `launchd-template/` plists are rendered into `launchd/` (gitignored) and loaded with `npm run launchd:load`. Typical schedule: watch/work/write every 5 minutes; digest daily.
-
-## Further reading
-
-- [Product MVP plan](../.product/mvp.md) — full scope and milestones
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — development and PR guidelines
+See [product vision](product-vision.md) and [pilot scheduling](scheduling.md).

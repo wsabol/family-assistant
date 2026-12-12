@@ -13,7 +13,7 @@ body:
     attributes:
       label: What happened?
       description: Describe the bug and what you expected instead.
-      placeholder: Running `npm run dev -- watch` fails with...
+      placeholder: Opening the school dashboard fails with...
     validations:
       required: true
 
@@ -23,9 +23,9 @@ body:
       label: Steps to reproduce
       description: Commands or actions that trigger the issue.
       placeholder: |
-        1. npm run migrate
-        2. npm run dev -- auth gmail
-        3. npm run dev -- watch
+        1. Sign in to the web app
+        2. Open the affected page
+        3. Perform the action that triggers the issue
     validations:
       required: true
 
@@ -33,7 +33,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: Output of `npx family-assistant --version` or the git commit SHA.
+      description: Git commit SHA or deployment version.
       placeholder: 0.1.0 or abc1234
     validations:
       required: false
@@ -51,19 +51,10 @@ body:
       required: true
 
   - type: textarea
-    id: doctor
-    attributes:
-      label: Doctor output
-      description: Paste the output of `npm run doctor` if you can (redact secrets).
-      render: shell
-    validations:
-      required: false
-
-  - type: textarea
     id: logs
     attributes:
       label: Relevant logs
-      description: Error messages or log excerpts from `LOG_DIR`.
+      description: Relevant browser or Worker logs with secrets and family data removed.
       render: shell
     validations:
       required: false
