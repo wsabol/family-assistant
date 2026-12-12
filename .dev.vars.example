@@ -1,8 +1,6 @@
 # Copy to .dev.vars for local Worker development. Keep real secrets private.
 AI_API_KEY=
 PARENTSQUARE_INGEST_TOKEN=
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
 # Generate with: openssl rand -base64 32
 TOKEN_ENCRYPTION_KEY=
 
