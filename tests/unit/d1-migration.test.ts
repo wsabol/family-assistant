@@ -87,4 +87,25 @@ describe("D1 migration", () => {
       db.close();
     }
   });
+
+  it("adds ParentSquare frontend state without coupling it to imported event rows", () => {
+    const db = new Database(":memory:");
+    try {
+      applyD1Schema(db);
+      db.exec(readFileSync(new URL("../../d1/migrations/0004_parentsquare.sql", import.meta.url), "utf8"));
+      db.exec("INSERT INTO ps_students VALUES (1, '{\"id\":1,\"name\":\"Avery\"}'); INSERT INTO ps_posts VALUES ('post-1', 'hash', NULL, 'general', '{}')");
+      db.exec(readFileSync(new URL("../../d1/migrations/0006_frontend_experience.sql", import.meta.url), "utf8"));
+      db.exec(`
+        INSERT INTO ps_child_settings (student_id, display_name, short_label, color) VALUES (1, 'Ave', 'A', '#123456');
+        INSERT INTO ps_task_state (post_id, event_ordinal, status) VALUES ('post-1', 7, 'dismissed');
+      `);
+      expect(db.prepare("SELECT display_name, short_label, color FROM ps_child_settings").get())
+        .toEqual({ display_name: "Ave", short_label: "A", color: "#123456" });
+      expect(db.prepare("SELECT event_ordinal, status FROM ps_task_state").get())
+        .toEqual({ event_ordinal: 7, status: "dismissed" });
+      expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
 });

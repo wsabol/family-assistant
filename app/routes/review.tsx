@@ -11,11 +11,10 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { actions, settings } = getRepositories(context);
-  const config = await settings.getFamilyConfig();
+  const location = await settings.getLocation();
   return {
-    actions: await actions.listAwaitingReviewSorted(config ?? undefined),
-    threshold: config?.reviewHints?.lowConfidenceThreshold ?? 0.8,
-    timeZone: config?.timezone ?? "UTC",
+    actions: await actions.listAwaitingReviewSorted(),
+    timeZone: location.timezone,
   };
 }
 
@@ -50,7 +49,7 @@ export default function Review({ loaderData }: Route.ComponentProps) {
                     </small>
                     {action.ambiguityReason && <span className="ambiguity-note">{action.ambiguityReason}</span>}
                   </span>
-                  <span className={`confidence-score ${flagged ? "warning" : confidenceTone(action.confidence, loaderData.threshold)}`}>
+                  <span className={`confidence-score ${flagged ? "warning" : confidenceTone(action.confidence)}`}>
                     <strong>{Math.round(action.confidence * 100)}</strong><small>% confidence</small>
                   </span>
                   <ArrowIcon className="row-arrow" />

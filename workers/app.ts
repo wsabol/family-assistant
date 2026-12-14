@@ -15,7 +15,11 @@ export default {
     if (ingestion) return ingestion;
     return withFamilyAccess(request, env, async (family) => {
       const context = new RouterContextProvider();
-      context.set(cloudflareContext, { env, ctx, family });
+      const cf = request.cf;
+      const detectedLocation = family && !import.meta.env.DEV && cf?.country === "US" && cf.city && cf.regionCode && cf.timezone
+        ? { city: cf.city, state: cf.regionCode, timezone: cf.timezone }
+        : undefined;
+      context.set(cloudflareContext, { env, ctx, family, detectedLocation });
       return requestHandler(request, context);
     });
   },

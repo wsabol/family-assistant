@@ -28,14 +28,13 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   const messageId = Number(params.messageId);
   if (!Number.isInteger(messageId)) throw new Response("Message not found", { status: 404 });
   const { actions, messages, settings } = getRepositories(context);
-  const [message, config] = await Promise.all([messages.findById(messageId), settings.getFamilyConfig()]);
+  const [message, location] = await Promise.all([messages.findById(messageId), settings.getLocation()]);
   if (!message) throw new Response("Message not found", { status: 404 });
   const notice = new URL(request.url).searchParams.get("updated");
   return {
     message,
     actions: await actions.listByMessageId(messageId),
-    threshold: config?.reviewHints?.lowConfidenceThreshold ?? 0.8,
-    timeZone: config?.timezone ?? "UTC",
+    timeZone: location.timezone,
     notice,
   };
 }
@@ -98,8 +97,8 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     if (intent === "reject") {
       await actions.reject(actionId);
     } else {
-      const config = await settings.getFamilyConfig();
-      const payload = parsePayload(formData, config?.timezone ?? "UTC");
+      const location = await settings.getLocation();
+      const payload = parsePayload(formData, location.timezone);
       if (!payload.title) throw new Error("Title is required");
       if (intent === "approve") await actions.approve(actionId, payload);
       else await actions.updateDraft(actionId, payload);
@@ -145,7 +144,7 @@ export default function MessageDetail({ loaderData, actionData }: Route.Componen
         <section className="actions-column">
           <div className="section-title"><div><p className="eyebrow">Assistant output</p><h2>Proposed actions</h2></div><span className="count-badge">{loaderData.actions.length}</span></div>
           {loaderData.actions.length ? loaderData.actions.map((action) => (
-            <ActionCard action={action} threshold={loaderData.threshold} timeZone={loaderData.timeZone} key={action.id} />
+            <ActionCard action={action} timeZone={loaderData.timeZone} key={action.id} />
           )) : <div className="panel empty-state"><strong>No actions found</strong><p>Queue this message for reprocessing after the AI worker is connected.</p></div>}
         </section>
       </div>
@@ -160,7 +159,7 @@ function toInputDate(value: string | null, allDay: boolean, timeZone: string): s
   return parsed.isValid ? parsed.toFormat("yyyy-MM-dd'T'HH:mm") : value;
 }
 
-function ActionCard({ action, threshold, timeZone }: { action: ProposedAction; threshold: number; timeZone: string }) {
+function ActionCard({ action, timeZone }: { action: ProposedAction; timeZone: string }) {
   const [allDay, setAllDay] = useState(action.allDay);
   const editable = action.status === "awaiting_review";
   if (action.status === "superseded") {
@@ -170,7 +169,7 @@ function ActionCard({ action, threshold, timeZone }: { action: ProposedAction; t
     <article className="panel action-card">
       <div className="action-title">
         <div><span className="type-chip">{actionLabel(action.actionType)}</span><h3>{action.title}</h3></div>
-        <span className={`confidence-score inline ${confidenceTone(action.confidence, threshold)}`}><strong>{Math.round(action.confidence * 100)}%</strong></span>
+        <span className={`confidence-score inline ${confidenceTone(action.confidence)}`}><strong>{Math.round(action.confidence * 100)}%</strong></span>
       </div>
       {action.ambiguityReason && <div className="ambiguity-banner"><strong>Needs context</strong><span>{action.ambiguityReason}</span></div>}
       {(action.interpretationSummary || action.sourceExcerpt) && (

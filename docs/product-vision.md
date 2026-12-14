@@ -1,4 +1,4 @@
-# ParentSquare assistant
+# Chaos Coordinator for ParentSquare
 
 Chaos Coordinator helps parents keep up with school announcements, changes, and deadlines from ParentSquare. The first pilot is the founder's household. The longer-term product is a consumer service families can use directly or through an assistant they already use.
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FirebaseWebConfig } from "../lib/firebase.client";
 
-export function AccountSession({ config, subject }: { config: FirebaseWebConfig; subject: string }) {
+export function AccountSession({ config, subject, showSignOut = true }: { config: FirebaseWebConfig; subject: string; showSignOut?: boolean }) {
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
@@ -22,6 +22,6 @@ export function AccountSession({ config, subject }: { config: FirebaseWebConfig;
 
   return <div className="account-session">
     {error && <p role="alert">Please <a href="/login">sign in again</a>.</p>}
-    <button className="text-action" onClick={signOut}>Sign out</button>
+    {showSignOut && <button className="text-action" onClick={signOut}>Sign out</button>}
   </div>;
 }

@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 
 import Database from "better-sqlite3";
+import { RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import { cloudflareContext } from "../../app/context";
+import { action as saveSettings } from "../../app/routes/settings";
 import {
   completeGoogleAuthorization,
   createGoogleAuthorizationUrl,
@@ -19,7 +22,7 @@ import { D1IntegrationCredentialsRepository } from "../../src/db/d1/integration-
 import { D1MessagesRepository } from "../../src/db/d1/messages.js";
 import { D1OAuthSessionsRepository } from "../../src/db/d1/oauth-sessions.js";
 import { D1ProposedActionsRepository } from "../../src/db/d1/proposed-actions.js";
-import { D1SettingsRepository } from "../../src/db/d1/settings.js";
+import { D1SettingsRepository, resolveHomeLocation } from "../../src/db/d1/settings.js";
 import { requireFamilyDatabase } from "../../src/db/d1/family-workspace.js";
 
 const d1SchemaPaths = [
@@ -75,22 +78,51 @@ function createDatabase() {
   return { sqlite, d1: new TestD1(sqlite) };
 }
 
-const familyConfig = {
-  timezone: "America/Chicago",
-  schoolCalendarId: "calendar-1",
-  children: [{
-    name: "Harlee",
-    aliases: [],
-    school: "Example School",
-    startedKindergarten: 2020,
-  }],
-  defaultEventDurationMinutes: 60,
-  defaultAllDayReminderMinutes: [540],
-  defaultTimedEventReminderMinutes: [60],
-  interpretationGuidelines: [],
-};
+const home = { city: "New Braunfels", state: "TX", timezone: "America/Chicago" };
 
 describe("D1 repositories", () => {
+  it("resolves the city within the state, including states spanning time zones", () => {
+    expect(resolveHomeLocation(" New  Braunfels ", "tx")).toEqual(home);
+    expect(resolveHomeLocation("el paso", "TX")?.timezone).toBe("America/Denver");
+    expect(resolveHomeLocation("Portland", "OR")?.timezone).toBe("America/Los_Angeles");
+    expect(resolveHomeLocation("Portland", "ME")?.timezone).toBe("America/New_York");
+    expect(resolveHomeLocation("Unknown City", "TX")).toBeNull();
+    expect(resolveHomeLocation("Austin", "ZZ")).toBeNull();
+  });
+
+  it("prefers a saved home over the network estimate and preserves existing settings", async () => {
+    const { sqlite, d1 } = createDatabase();
+    try {
+      const away = resolveHomeLocation("Portland", "OR")!;
+      const settings = new D1SettingsRepository(d1, away);
+      sqlite.exec(`INSERT INTO family_config (id, config_json) VALUES (1, '{"legacy":true}')`);
+      expect(await settings.getLocation()).toEqual({ ...away, saved: false });
+      const context = new RouterContextProvider();
+      context.set(cloudflareContext, {
+        env: { DB: d1, FAMILY_ID: "test" } as Env, ctx: {} as ExecutionContext,
+        family: { id: "test", subject: "owner", email: "owner@example.com", browserSessionHash: "session" },
+      });
+      const submit = (place: string, nickname = " Alex ", intent = "save-profile") => saveSettings({
+        context, params: {}, request: new Request("https://example.com/settings", {
+          method: "POST", body: new URLSearchParams({ intent, fullName: " Alex Smith ", nickname, place, timezone: "UTC" }),
+        }),
+      } as Parameters<typeof saveSettings>[0]);
+      expect(await submit("")).toMatchObject({ status: 302 });
+      expect(await settings.getProfile()).toEqual({ name: { fullName: "Alex Smith", nickname: "Alex" }, location: { ...away, saved: false } });
+      expect(await submit("New Braunfels, Texas")).toMatchObject({ status: 302 });
+      expect(await submit("Unknown City, TX", "Wrong")).toHaveProperty("error");
+      expect(await submit("El Paso, TX", "x".repeat(51))).toHaveProperty("error");
+      expect(await submit("El Paso, TX", "", "save-family")).toHaveProperty("error");
+      expect((await settings.getProfile()).name?.nickname).toBe("Alex");
+      expect(await submit("", "")).toMatchObject({ status: 302 });
+      expect((await settings.getProfile()).name?.nickname).toBe("");
+      expect(await settings.getLocation()).toEqual({ ...home, saved: true });
+      expect(sqlite.prepare("SELECT json_extract(config_json, '$.legacy') AS legacy FROM family_config").get()).toEqual({ legacy: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it("keeps overlapping family records and credentials in separate databases", async () => {
     const first = createDatabase();
     const second = createDatabase();
@@ -102,7 +134,7 @@ describe("D1 repositories", () => {
         database.sqlite.prepare("INSERT INTO family_workspace VALUES (1, ?, ?)").run(familyId, owner);
         const family = await requireFamilyDatabase(database.d1, familyId);
         expect(family).toEqual({ id: familyId, ownerEmail: owner });
-        await new D1SettingsRepository(database.d1).saveFamilyConfig({ ...familyConfig, schoolCalendarId: familyId });
+        await new D1SettingsRepository(database.d1).saveProfile({ fullName: familyId, nickname: "" }, { ...home, city: familyId });
         await new D1IntegrationCredentialsRepository(database.d1).save({
           provider: "gmail", encryptedPayload: familyId, initializationVector: "iv", expiresAt: null, scopes: [],
         });
@@ -114,8 +146,8 @@ describe("D1 repositories", () => {
       }
       expect((await new D1MessagesRepository(first.d1).findById(1))?.subject).toBe("family-a");
       expect((await new D1MessagesRepository(second.d1).findById(1))?.subject).toBe("family-b");
-      expect((await new D1SettingsRepository(first.d1).getFamilyConfig())?.schoolCalendarId).toBe("family-a");
-      expect((await new D1SettingsRepository(second.d1).getFamilyConfig())?.schoolCalendarId).toBe("family-b");
+      expect((await new D1SettingsRepository(first.d1).getLocation()).city).toBe("family-a");
+      expect((await new D1SettingsRepository(second.d1).getLocation()).city).toBe("family-b");
       expect((await new D1IntegrationCredentialsRepository(first.d1).get("gmail"))?.encryptedPayload).toBe("family-a");
       expect((await new D1IntegrationCredentialsRepository(second.d1).get("gmail"))?.encryptedPayload).toBe("family-b");
       // A future background job must fail before operating on a mismatched binding.
@@ -213,8 +245,9 @@ describe("D1 repositories", () => {
     const { sqlite, d1 } = createDatabase();
     try {
       const settings = new D1SettingsRepository(d1);
-      await settings.saveFamilyConfig(familyConfig);
-      expect(await settings.getFamilyConfig()).toEqual(familyConfig);
+      expect(await settings.getLocation()).toMatchObject({ saved: false });
+      await settings.saveProfile({ fullName: "", nickname: "" }, home);
+      expect(await settings.getLocation()).toEqual({ ...home, saved: true });
       const incidents = new D1HealthIncidentsRepository(d1);
       const first = await incidents.recordOpen("test", "First");
       const updated = await incidents.recordOpen("test", "Updated");

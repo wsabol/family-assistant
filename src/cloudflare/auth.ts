@@ -14,6 +14,7 @@ export interface FamilySession {
   id: string;
   subject: string;
   email: string;
+  name?: string;
   browserSessionHash: string;
 }
 
@@ -26,7 +27,7 @@ const publicPaths = new Set(["/about", "/privacy", "/terms", "/favicon.svg", "/l
 
 export function isPublicRequest(request: Request): boolean {
   const path = new URL(request.url).pathname.replace(/\.data$/, "");
-  return ["GET", "HEAD"].includes(request.method) && publicPaths.has(path);
+  return ["GET", "HEAD"].includes(request.method) && (publicPaths.has(path) || path === "/__manifest");
 }
 
 export async function withFamilyAccess(
@@ -86,7 +87,7 @@ export async function authenticateFamilyRequest(
   }
   const token = bearerToken(request) ?? readCookie(request, authCookie);
   if (!token) throw new Response("Please sign in to access your family", { status: 401 });
-  let identity: { subject: string; email: string };
+  let identity: Pick<FamilySession, "subject" | "email" | "name">;
   try {
     const { payload } = await jwtVerify(token, verificationKey ?? firebaseKeys, {
       issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
@@ -104,6 +105,7 @@ export async function authenticateFamilyRequest(
       throw new Error("A verified Google sign-in is required");
     }
     identity = { subject: payload.sub, email: payload.email.trim().toLowerCase() };
+    if (typeof payload.name === "string") identity.name = payload.name.trim().slice(0, 100);
   } catch {
     throw new Response("Your sign-in is invalid or expired; please sign in again", { status: 401 });
   }
@@ -119,8 +121,7 @@ export async function authenticateFamilyRequest(
   return {
     family: {
       id: workspace.id,
-      subject: identity.subject,
-      email: identity.email,
+      ...identity,
       browserSessionHash: await sha256Base64Url(JSON.stringify([
         workspace.id, identity.subject, browserSession,
       ])),

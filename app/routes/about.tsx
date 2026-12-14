@@ -17,7 +17,7 @@ export function loader({ context }: Route.LoaderArgs) {
 export default function About({ loaderData }: Route.ComponentProps) {
   return (
     <main className="legal-page about-page">
-      <div className="legal-topbar"><Link className="brand" to="/"><span className="brand-mark">F</span><strong>{loaderData.appName}</strong></Link><Link className="button primary" to="/">Open workspace</Link></div>
+      <div className="legal-topbar"><Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">C</span><strong>{loaderData.appName}</strong></Link><Link className="button primary" to="/">Open workspace</Link></div>
       <section className="about-hero"><p className="eyebrow">Less inbox work. More certainty.</p><h1>Keep up with school events and deadlines.</h1><p>Chaos Coordinator is a pilot for organizing ParentSquare announcements, school dates, and tasks.</p></section>
       <section className="public-feature-grid">
         <article><span>01</span><h2>Import school updates</h2><p>ParentSquare is the source for school posts and events.</p></article>

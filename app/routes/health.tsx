@@ -9,12 +9,12 @@ export function meta() {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { health, settings } = getRepositories(context);
-  const [open, recent, config] = await Promise.all([
+  const [open, recent, location] = await Promise.all([
     health.listOpen(),
     health.listRecent(50),
-    settings.getFamilyConfig(),
+    settings.getLocation(),
   ]);
-  return { open, recent, timeZone: config?.timezone ?? "UTC" };
+  return { open, recent, timeZone: location.timezone };
 }
 
 export default function Health({ loaderData }: Route.ComponentProps) {

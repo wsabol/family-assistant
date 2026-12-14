@@ -8,9 +8,10 @@ import { D1MessagesRepository } from "../../src/db/d1/messages";
 import { D1OAuthSessionsRepository } from "../../src/db/d1/oauth-sessions";
 import { D1ProposedActionsRepository } from "../../src/db/d1/proposed-actions";
 import { D1SettingsRepository } from "../../src/db/d1/settings";
+import { D1ParentSquareRepository } from "../../src/db/d1/parentsquare";
 
 export function getRepositories(context: Readonly<RouterContextProvider>) {
-  const { env, family } = context.get(cloudflareContext);
+  const { env, family, detectedLocation } = context.get(cloudflareContext);
   if (!family || family.id !== env.FAMILY_ID) {
     throw new Response("Please sign in to access your family", { status: 401 });
   }
@@ -22,6 +23,7 @@ export function getRepositories(context: Readonly<RouterContextProvider>) {
     health: new D1HealthIncidentsRepository(db),
     messages: new D1MessagesRepository(db),
     oauthSessions: new D1OAuthSessionsRepository(db, family.browserSessionHash),
-    settings: new D1SettingsRepository(db),
+    parentSquare: new D1ParentSquareRepository(db),
+    settings: new D1SettingsRepository(db, detectedLocation),
   };
 }

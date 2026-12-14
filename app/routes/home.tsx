@@ -1,142 +1,128 @@
 import { Link } from "react-router";
 
 import type { Route } from "./+types/home";
-import { ArrowIcon, CalendarIcon, MailIcon, ReviewIcon } from "../components/icons";
+import type { ImportantItem } from "../../src/db/d1/parentsquare";
+import { ContextLabels, EventDetails, SchoolEmptyState, SourceLink, SyncStatus, WarningNote } from "../components/school-ui";
 import { getRepositories } from "../lib/db.server";
-import { confidenceTone, formatDate } from "../lib/format";
+import { addDays, datePart, dayOfWeek, formatSchoolDate, todayInTimeZone } from "../lib/school-format";
 
 export function meta() {
   return [
-    { title: "Overview · Chaos Coordinator" },
-    { name: "description", content: "Review school emails and family calendar actions." },
+    { title: "Home · Chaos Coordinator" },
+    { name: "description", content: "Important school information for your family." },
   ];
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { actions, calendarLinks, health, messages, settings } = getRepositories(context);
-  const [inbox, messageCounts, actionCounts, recentLinks, openIncidents, config] = await Promise.all([
-    messages.listReviewInbox(8),
-    messages.countByStatus(),
-    actions.countByStatus(),
-    calendarLinks.listRecent(5),
-    health.listOpen(),
-    settings.getFamilyConfig(),
+  const { parentSquare, settings } = getRepositories(context);
+  const { timezone: timeZone } = await settings.getLocation();
+  const today = todayInTimeZone(timeZone);
+  const weekday = dayOfWeek(today);
+  const currentSunday = addDays(today, 7 - weekday);
+  const through = weekday <= 3 ? currentSunday : addDays(currentSunday, 7);
+  const [important, sync] = await Promise.all([
+    parentSquare.listImportantItems(today, through, timeZone),
+    parentSquare.getSyncSummary(),
   ]);
-  const hour = Number(new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    hourCycle: "h23",
-    timeZone: config?.timezone ?? "UTC",
-  }).format(new Date()));
-  return {
-    inbox,
-    messageCounts,
-    actionCounts,
-    recentLinks,
-    openIncidentCount: openIncidents.length,
-    timeZone: config?.timezone ?? "UTC",
-    greeting: hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.",
+  return { important, sync, today, timeZone };
+}
+
+type TimelineSection = { title: string; items: ImportantItem[] };
+
+function timelineSections(items: ImportantItem[], today: string): TimelineSection[] {
+  const weekday = dayOfWeek(today);
+  const tomorrow = addDays(today, 1);
+  const currentSunday = addDays(today, 7 - weekday);
+  const nextMonday = addDays(currentSunday, 1);
+  const nextSunday = addDays(currentSunday, 7);
+  const between = (item: ImportantItem, from: string, through: string) => {
+    const date = item.at ? datePart(item.at) : "";
+    return date >= from && date <= through;
   };
+  if (weekday <= 3) {
+    return [
+      { title: "Today", items: items.filter((item) => item.at && datePart(item.at) === today) },
+      { title: "Tomorrow", items: items.filter((item) => item.at && datePart(item.at) === tomorrow) },
+      { title: "Later This Week", items: items.filter((item) => between(item, addDays(today, 2), currentSunday)) },
+    ];
+  }
+  if (weekday <= 5) {
+    return [
+      { title: "Today", items: items.filter((item) => item.at && datePart(item.at) === today) },
+      { title: "Tomorrow", items: items.filter((item) => item.at && datePart(item.at) === tomorrow) },
+      { title: "This Weekend", items: items.filter((item) => between(item, addDays(today, 2), currentSunday)) },
+      { title: "Next Week", items: items.filter((item) => between(item, nextMonday, nextSunday)) },
+    ];
+  }
+  return [
+    { title: "Today", items: items.filter((item) => item.at && datePart(item.at) === today) },
+    { title: "This Weekend", items: items.filter((item) => between(item, addDays(today, 1), currentSunday)) },
+    { title: "Next Week", items: items.filter((item) => between(item, nextMonday, nextSunday)) },
+  ];
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const awaiting = loaderData.actionCounts.awaiting_review ?? 0;
-  const completed = loaderData.actionCounts.completed ?? 0;
-  const processed = loaderData.messageCounts.processed ?? 0;
+  const sections = timelineSections(loaderData.important.dated, loaderData.today).filter((section) => section.items.length);
+  const hasItems = sections.length || loaderData.important.needsReview.length;
+  const lastSuccess = loaderData.sync.lastSuccessAt
+    ? formatSchoolDate(loaderData.sync.lastSuccessAt, loaderData.timeZone, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    : null;
 
-  return (
-    <main className="page dashboard-page">
-      <header className="page-header dashboard-header">
-        <div>
-          <p className="eyebrow">Today’s workspace</p>
-          <h1>{loaderData.greeting}</h1>
-          <p className="page-intro">Here’s what needs your attention across school email and the family calendar.</p>
-        </div>
-        <div className="header-actions">
-          <span className="quiet-status"><span className="connection-dot" /> Ready for review</span>
-          <Link className="button primary" to="/review">Review queue <ArrowIcon /></Link>
-        </div>
-      </header>
+  return <main className="page school-page home-page">
+    <header className="page-header compact-page-header">
+      <div>
+        <p className="eyebrow">Family timeline</p>
+        <h1>What needs attention</h1>
+        <p className="page-intro">Important school dates, changes, and actions for the days ahead.</p>
+      </div>
+    </header>
+    <SyncStatus
+      state={loaderData.sync.state}
+      lastSuccess={lastSuccess}
+      error={loaderData.sync.latest?.errorMessage}
+    />
 
-      <section className="metric-grid" aria-label="Workspace summary">
-        <article className="metric-card accent-card">
-          <span className="metric-icon"><ReviewIcon /></span>
-          <div><strong>{awaiting}</strong><span>Awaiting review</span></div>
-          <Link to="/review" aria-label="Open review queue"><ArrowIcon /></Link>
-        </article>
-        <article className="metric-card">
-          <span className="metric-icon"><MailIcon /></span>
-          <div><strong>{processed}</strong><span>Emails processed</span></div>
-        </article>
-        <article className="metric-card">
-          <span className="metric-icon"><CalendarIcon /></span>
-          <div><strong>{completed}</strong><span>Calendar actions</span></div>
-        </article>
-        <article className="metric-card">
-          <span className={`metric-icon ${loaderData.openIncidentCount ? "warn" : "healthy"}`}><span className="status-orb" /></span>
-          <div><strong>{loaderData.openIncidentCount}</strong><span>Open incidents</span></div>
-          <Link to="/health" aria-label="Open health page"><ArrowIcon /></Link>
-        </article>
-      </section>
-
-      <section className="content-grid">
-        <div className="panel inbox-panel">
-          <div className="panel-heading">
-            <div><p className="eyebrow">Inbox</p><h2>Needs attention</h2></div>
-            <Link className="text-link" to="/review">View all <ArrowIcon /></Link>
-          </div>
-          {loaderData.inbox.length ? (
-            <div className="inbox-list">
-              {loaderData.inbox.map((item) => (
-                <Link className="inbox-row" to={`/messages/${item.message.id}`} key={item.message.id}>
-                  <span className="sender-avatar">{(item.message.senderName ?? item.message.senderEmail).charAt(0).toUpperCase()}</span>
-                  <span className="inbox-copy">
-                    <strong>{item.message.subject}</strong>
-                    <small>{item.message.senderName ?? item.message.senderEmail} · {formatDate(item.message.receivedAt, loaderData.timeZone)}</small>
-                  </span>
-                  <span className="inbox-meta">
-                    <span className={`confidence-pill ${item.hasAmbiguity ? "warning" : confidenceTone(item.lowestConfidence)}`}>
-                      {item.hasAmbiguity ? "Needs context" : `${Math.round(item.lowestConfidence * 100)}%`}
-                    </span>
-                    <small>{item.awaitingCount} {item.awaitingCount === 1 ? "action" : "actions"}</small>
-                  </span>
-                  <ArrowIcon className="row-arrow" />
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <EmptyState title="You’re caught up" body="New school messages that need a decision will appear here." />
-          )}
-        </div>
-
-        <aside className="panel activity-panel">
-          <div className="panel-heading">
-            <div><p className="eyebrow">Calendar</p><h2>Recent activity</h2></div>
-          </div>
-          {loaderData.recentLinks.length ? (
-            <ol className="activity-list">
-              {loaderData.recentLinks.map((link) => (
-                <li key={link.id}>
-                  <span className="timeline-mark"><CalendarIcon /></span>
-                  <div><strong>Calendar event linked</strong><small>Action #{link.proposedActionId} · {formatDate(link.createdAt, loaderData.timeZone)}</small></div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <EmptyState title="No calendar activity yet" body="Approved events will be recorded here." compact />
-          )}
-          <Link className="button secondary full-button" to="/calendar">Open calendar history</Link>
-        </aside>
-      </section>
-    </main>
-  );
+    {hasItems ? <div className="timeline-sections">
+      {sections.map((section) => <section className="timeline-section" key={section.title}>
+        <div className="section-title"><h2>{section.title}</h2><span>{section.items.length}</span></div>
+        <div className="school-card-list">{section.items.map((item) =>
+          <ImportantCard item={item} timeZone={loaderData.timeZone} key={item.id} />)}</div>
+      </section>)}
+      {!!loaderData.important.needsReview.length && <section className="timeline-section review-section">
+        <div className="section-title"><div><p className="eyebrow">No confirmed date</p><h2>Needs Review</h2></div><span>{loaderData.important.needsReview.length}</span></div>
+        <div className="school-card-list">{loaderData.important.needsReview.map((item) =>
+          <ImportantCard item={item} timeZone={loaderData.timeZone} key={item.id} />)}</div>
+      </section>}
+    </div> : <section className="panel">
+      <SchoolEmptyState
+        title="No important upcoming items"
+        body="You’re clear for now. The full school schedule and recent updates are still available."
+        links={[{ to: "/calendar", label: "Open Calendar" }, { to: "/announcements", label: "View Announcements" }]}
+      />
+    </section>}
+  </main>;
 }
 
-function EmptyState({ title, body, compact = false }: { title: string; body: string; compact?: boolean }) {
-  return (
-    <div className={compact ? "empty-state compact" : "empty-state"}>
-      <span className="empty-icon"><MailIcon /></span>
-      <strong>{title}</strong>
-      <p>{body}</p>
+function ImportantCard({ item, timeZone }: { item: ImportantItem; timeZone: string }) {
+  return <article className={`school-card important-card ${item.warning ? "warned" : ""}`}>
+    <div className="school-card-main">
+      <div className="card-heading-row">
+        <div>
+          {item.at && <time dateTime={item.at}>{formatSchoolDate(item.at, timeZone, {
+            weekday: "short", month: "short", day: "numeric", ...(item.at.includes("T") ? { hour: "numeric", minute: "2-digit" } : {}),
+          })}</time>}
+          <h3><Link to={`/announcements/${encodeURIComponent(item.postId)}`}>{item.title}</Link></h3>
+        </div>
+      </div>
+      <p>{item.explanation}</p>
+      <ContextLabels context={item.context} />
+      {item.warning && <WarningNote>{item.warning}</WarningNote>}
     </div>
-  );
+    <div className="school-card-actions">
+      <EventDetails sources={item.sources}>
+        <Link className="text-link" to={`/announcements/${encodeURIComponent(item.postId)}`}>View details</Link>
+        <SourceLink href={item.sourceUrl} />
+      </EventDetails>
+    </div>
+  </article>;
 }

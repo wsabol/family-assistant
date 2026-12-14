@@ -22,7 +22,13 @@ The ingestion endpoint verifies a dedicated household-scoped importer token and 
 
 ## Interpretation
 
-A scheduled Worker claims pending source revisions from D1. It extracts events, dates, deadlines, instructions, and child scope, then compares each item with likely matches using school, group, child, and date. Keep the source record and the interpretation separately so a rule change or retry can reprocess a revision without changing its evidence.
+The Worker first matches a single school, normalized title, event type, date or time range, and location. Matching posts share an event even across classrooms. The interpreter combines the children and groups identified by each source. Undated items and posts without a single school stay separate.
+
+The Mac importer also compares differently worded events across posts in the sync window. When the school, type, time range and location agree, it asks OpenAI to compare titles, descriptions and excerpts. Only matches with model confidence of at least 0.90 qualify. The Worker verifies every post revision and schedule before linking the sources. The importer skips repeat comparisons when the evidence, model and instructions are unchanged.
+
+The import transaction links each extraction in `ps_event_sources` and refreshes affected rows in `ps_interpreted_events`. The newest post supplies the primary details. Calendar, Home, and Tasks read `ps_schedule` with links to all contributing posts. A task status change applies to the shared task across its sources.
+
+The planned scheduled Worker will claim pending source revisions from D1 and handle extraction and matching in the cloud. Keep the source record and the interpretation separately so a rule change or retry can reprocess a revision without changing its evidence.
 
 | Result | Interpretation |
 | --- | --- |

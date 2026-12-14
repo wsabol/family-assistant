@@ -14,12 +14,13 @@ import type { Route } from "./+types/root";
 import { cloudflareContext } from "./context";
 import { AccountSession } from "./components/account-session";
 import {
+  AnnouncementsIcon,
   CalendarIcon,
-  HealthIcon,
   HomeIcon,
-  ReviewIcon,
-  SettingsIcon,
+  MoreIcon,
+  TasksIcon,
 } from "./components/icons";
+import { D1ParentSquareRepository } from "../src/db/d1/parentsquare";
 import "./styles.css";
 
 export const links: Route.LinksFunction = () => [
@@ -44,21 +45,22 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 }
 
-export function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context }: Route.LoaderArgs) {
   const { env, family } = context.get(cloudflareContext);
   return {
     appName: env.APP_NAME,
     subject: family?.subject,
+    unreadAnnouncements: family ? await new D1ParentSquareRepository(env.DB).countUnreadAnnouncements() : 0,
     firebaseConfig: { apiKey: env.FIREBASE_API_KEY, authDomain: env.FIREBASE_AUTH_DOMAIN, projectId: env.FIREBASE_PROJECT_ID },
   };
 }
 
 const navigation = [
-  { to: "/", label: "Overview", icon: HomeIcon, end: true },
-  { to: "/review", label: "Review", icon: ReviewIcon },
+  { to: "/", label: "Home", icon: HomeIcon, end: true },
   { to: "/calendar", label: "Calendar", icon: CalendarIcon },
-  { to: "/health", label: "Health", icon: HealthIcon },
-  { to: "/settings", label: "Settings", icon: SettingsIcon },
+  { to: "/tasks", label: "Tasks", icon: TasksIcon },
+  { to: "/announcements", label: "Announcements", icon: AnnouncementsIcon },
+  { to: "/more", label: "More", icon: MoreIcon },
 ];
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -68,16 +70,16 @@ export default function App({ loaderData }: Route.ComponentProps) {
     <div className="workspace-shell">
       <aside className="sidebar">
         <a className="brand" href="/" aria-label={`${loaderData.appName} home`}>
-          <span className="brand-mark" aria-hidden="true">F</span>
+          <span className="brand-mark" aria-hidden="true">C</span>
           <span className="brand-copy">
-            <strong>Family</strong>
-            <small>Assistant</small>
+            <strong>Chaos</strong>
+            <small>Coordinator</small>
           </span>
         </a>
         <nav className="primary-nav" aria-label="Main navigation">
           {navigation.map(({ to, label, icon: NavIcon, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>
-              <NavIcon />
+              <span className="nav-icon-wrap"><NavIcon />{to === "/announcements" && loaderData.unreadAnnouncements > 0 && <span className="nav-unread">{loaderData.unreadAnnouncements > 99 ? "99+" : loaderData.unreadAnnouncements}</span>}</span>
               <span>{label}</span>
             </NavLink>
           ))}
@@ -89,9 +91,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
         </div>
       </aside>
       <div className="workspace-main">
-        {loaderData.subject && <AccountSession config={loaderData.firebaseConfig} subject={loaderData.subject} />}
+        {loaderData.subject && <AccountSession config={loaderData.firebaseConfig} subject={loaderData.subject} showSignOut={false} />}
         <header className="mobile-header">
-          <a className="brand" href="/"><span className="brand-mark">F</span><strong>Chaos Coordinator</strong></a>
+          <a className="brand" href="/"><span className="brand-mark" aria-hidden="true">C</span><strong>{loaderData.appName}</strong></a>
         </header>
         <Outlet />
       </div>

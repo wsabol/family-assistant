@@ -47,7 +47,7 @@ async function request(claims: Record<string, unknown> = {}, headers: Record<str
 
 describe("family request boundary", () => {
   it("keeps public pages available while blocking private reads and writes before handlers run", async () => {
-    for (const path of ["/about", "/privacy", "/terms", "/privacy.data", "/login", "/login.data"]) {
+    for (const path of ["/about", "/privacy", "/terms", "/privacy.data", "/login", "/login.data", "/__manifest?p=/about"]) {
       const handle = vi.fn().mockResolvedValue(new Response("Public"));
       expect((await withFamilyAccess(new Request(`https://app.example${path}`), environment(), handle, keys)).status)
         .toBe(200);

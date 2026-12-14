@@ -1,4 +1,3 @@
-import type { CloudFamilyConfig } from "../../domain/family-config.js";
 import type {
   ProposedAction,
   ProposedActionStatus,
@@ -145,15 +144,9 @@ export class D1ProposedActionsRepository {
     return results.map(mapProposedActionRow);
   }
 
-  async listAwaitingReviewSorted(family?: CloudFamilyConfig): Promise<ProposedAction[]> {
+  async listAwaitingReviewSorted(): Promise<ProposedAction[]> {
     const actions = await this.listByStatus("awaiting_review");
-    actions.sort((a, b) => a.confidence - b.confidence || a.createdAt.localeCompare(b.createdAt));
-    const priorityTypes = family?.reviewHints?.priorityActionTypes ?? [];
-    if (priorityTypes.length === 0) return actions;
-    return actions.sort((a, b) => {
-      const priority = Number(priorityTypes.includes(b.actionType)) - Number(priorityTypes.includes(a.actionType));
-      return priority || a.confidence - b.confidence;
-    });
+    return actions.sort((a, b) => a.confidence - b.confidence || a.createdAt.localeCompare(b.createdAt));
   }
 
   async countByStatus(): Promise<Record<ProposedActionStatus, number>> {

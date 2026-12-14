@@ -1,5 +1,5 @@
 {
-  "name": "family-assistant",
+  "name": "chaos-coordinator",
   "version": "0.1.0",
   "description": "School assistant for families using ParentSquare",
   "license": "MIT",
@@ -47,6 +47,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.64.0",
     "@cloudflare/workers-types": "^5.20261016.1",
+    "@photostructure/tz-lookup": "^11.8.0",
     "@react-router/dev": "^8.4.0",
     "@types/better-sqlite3": "^7.6.12",
     "@types/luxon": "^3.7.5",
@@ -59,6 +60,7 @@
     "typescript": "^5.8.2",
     "vite": "^8.3.4",
     "vitest": "^3.0.9",
-    "wrangler": "^4.151.1"
+    "wrangler": "^4.151.1",
+    "zipcodes-us": "^1.2.0"
   }
 }

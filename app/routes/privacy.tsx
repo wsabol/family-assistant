@@ -34,7 +34,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <h3>Google Calendar data</h3>
       <p>With your authorization, the service creates, reads, or updates events on Google calendars you own. It stores identifiers and links for events created or updated through the service so that actions remain traceable and duplicate events can be avoided.</p>
       <h3>Family settings and review history</h3>
-      <p>We store settings you provide, such as family member names, schools, time zone, reminder preferences, interpretation guidance, proposed actions, review decisions, and operational history.</p>
+      <p>We store the name, nickname and home location you save, child display preferences, and review and operational history. Google sign-in may supply a suggested name. Until you save a location, we may estimate your city, state and time zone from your network connection through Cloudflare.</p>
+      <p>For city suggestions, we send your search text to Photon. When you open Settings without a saved location or choose “Use my location,” we try to detect your city. With your permission, we send Photon device coordinates rounded to two decimal places. We save only the city, state and time zone when you confirm your location.</p>
 
       <h2>How information is used</h2>
       <p>Information is used only to operate the family organization features you request: organizing imported school records, identifying possible events and tasks, presenting them for review, creating or updating approved calendar events, preventing duplicates, troubleshooting failures, and protecting the service.</p>
@@ -68,7 +69,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 }
 
 function LegalPage({ title, appName, children }: { title: string; appName: string; children: ReactNode }) {
-  return <main className="legal-page"><div className="legal-topbar"><Link className="brand" to="/about"><span className="brand-mark">F</span><strong>{appName}</strong></Link><Link className="text-link" to="/about">About the app</Link></div><article className="legal-document"><p className="eyebrow">Legal</p><h1>{title}</h1>{children}</article><footer className="legal-footer"><span>© 2026 {appName}</span><nav><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Service</Link></nav></footer></main>;
+  return <main className="legal-page"><div className="legal-topbar"><Link className="brand" to="/about"><span className="brand-mark" aria-hidden="true">C</span><strong>{appName}</strong></Link><Link className="text-link" to="/about">About the app</Link></div><article className="legal-document"><p className="eyebrow">Legal</p><h1>{title}</h1>{children}</article><footer className="legal-footer"><span>© 2026 {appName}</span><nav><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Service</Link></nav></footer></main>;
 }
 
 export { LegalPage };

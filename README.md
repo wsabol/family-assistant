@@ -5,6 +5,10 @@
 
 Chaos Coordinator helps families keep up with school announcements, events, and deadlines from ParentSquare. The web app runs on Cloudflare Workers with React Router and D1.
 
+City search and device location lookup use the [Photon public demo server](https://github.com/komoot/photon#demo-server) with [OpenStreetMap](https://www.openstreetmap.org/copyright) data. For higher traffic, use a dedicated instance. If Photon is unavailable, users can enter a US city and state manually.
+
+The US home-city time zone lookup uses [GeoNames postal data](https://www.geonames.org/postal-codes/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) via zipcodes-us. The build converts ZIP coordinates to city and state time zones using @photostructure/tz-lookup.
+
 ## Development
 
 Requires Node.js 22 or newer.
