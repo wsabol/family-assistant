@@ -36,7 +36,7 @@ const message: Message = {
   status: "processed",
   attemptCount: 1,
   lastError: null,
-  modelName: "gpt-4o-mini",
+  modelName: "gpt-6-luna",
   promptVersion: "school-email-v1",
   createdAt: "2026-03-01T10:00:00.000Z",
   updatedAt: "2026-03-01T10:00:00.000Z",
