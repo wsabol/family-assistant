@@ -14,7 +14,7 @@
   "vars": {
     "FAMILY_ID": "family-assistant",
     "APP_NAME": "Chaos Coordinator",
-    "AI_MODEL": "gpt-4o-mini",
+    "AI_MODEL": "gpt-6-luna",
     "LEGAL_OPERATOR_NAME": "Will Sabol",
     "PRIVACY_CONTACT_EMAIL": "wsabol39@gmail.com"
   },
